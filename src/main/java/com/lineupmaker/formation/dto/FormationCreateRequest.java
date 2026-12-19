@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -26,4 +27,17 @@ public class FormationCreateRequest {
             example = "{\"1\": \"홍길동\", \"2\": \"김철수\", \"3\": \"홍길동\", \"4\": \"이영희\"}",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private Map<Integer, String> referees;
+
+    @Schema(description = "경기 일시 (선택, ISO-8601). 수정 시 보내지 않으면 기존 값을 유지합니다.",
+            example = "2026-12-20T08:00:00+09:00")
+    private Instant matchAt;
+
+    @Schema(description = "경기 장소 (선택). 빈 문자열이면 지웁니다.", example = "탄천 풋살장")
+    private String matchPlace;
+
+    @Schema(description = "상대 팀 (선택). 빈 문자열이면 지웁니다.", example = "강남 유나이티드")
+    private String opponent;
+
+    @Schema(description = "true면 경기 일정을 모두 지웁니다 (수정 시에만 의미 있음).", example = "false")
+    private Boolean clearMatch;
 }
