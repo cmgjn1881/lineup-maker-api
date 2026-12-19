@@ -3,6 +3,7 @@ package com.lineupmaker.formation.controller;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationListResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
+import com.lineupmaker.formation.dto.FormationThumbnailPoint;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.service.FormationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,6 +18,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -44,7 +46,7 @@ public class FormationController {
         }
     }
 
-    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다.")
+    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다. 각 항목의 thumbnail에는 1쿼터 선수 좌표(0~1000)가 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     public ResponseEntity<List<FormationListResponse>> getFormations(
@@ -55,8 +57,11 @@ public class FormationController {
 
         UUID ownerId = UUID.fromString(userDetails.getUsername());
         List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
+        Map<Long, List<FormationThumbnailPoint>> thumbnails = formationService.getFirstQuarterThumbnails(formations);
         List<FormationListResponse> responses = formations.stream()
-                .map(FormationListResponse::new)
+                .map(formation -> new FormationListResponse(
+                        formation,
+                        thumbnails.getOrDefault(formation.getFormationId(), List.of())))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);
     }

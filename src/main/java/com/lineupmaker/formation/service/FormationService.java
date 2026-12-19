@@ -3,12 +3,14 @@ package com.lineupmaker.formation.service;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationPlayerResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
+import com.lineupmaker.formation.dto.FormationThumbnailPoint;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.entity.FormationPlayer;
 import com.lineupmaker.formation.entity.FormationQuarterReferee;
 import com.lineupmaker.formation.repository.FormationPlayerRepository;
 import com.lineupmaker.formation.repository.FormationQuarterRefereeRepository;
 import com.lineupmaker.formation.repository.FormationRepository;
+import com.lineupmaker.formation.repository.FormationThumbnailRow;
 import com.lineupmaker.player.entity.Player;
 import com.lineupmaker.player.repository.PlayerRepository;
 import com.lineupmaker.team.entity.Team;
@@ -174,6 +176,22 @@ public class FormationService {
             }
         }
         return formationRepository.findByUser_UserIdAndTeam_TeamId(userId, teamId, sorting);
+    }
+
+    /**
+     * 포메이션 목록 썸네일용 1쿼터 좌표를 포메이션 ID별로 묶어 반환합니다. 쿼리는 한 번만 실행됩니다.
+     */
+    public Map<Long, List<FormationThumbnailPoint>> getFirstQuarterThumbnails(List<Formation> formations) {
+        if (formations.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> formationIds = formations.stream().map(Formation::getFormationId).toList();
+        return placementRepository.findFirstQuarterPointsByFormationIds(formationIds).stream()
+                .collect(Collectors.groupingBy(
+                        FormationThumbnailRow::getFormationId,
+                        Collectors.mapping(
+                                row -> new FormationThumbnailPoint(row.getCoordX(), row.getCoordY()),
+                                Collectors.toList())));
     }
 
     @Transactional
