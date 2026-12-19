@@ -59,6 +59,8 @@ dependencies {
 	// Test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// 저장소 쿼리 검증용 인메모리 DB (테스트에서만 사용)
+	testRuntimeOnly 'com.h2database:h2'
 }
 
 

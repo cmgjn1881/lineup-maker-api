@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface FormationPlayerRepository extends JpaRepository<FormationPlayer, Long> {
@@ -21,4 +22,13 @@ public interface FormationPlayerRepository extends JpaRepository<FormationPlayer
      */
     @Query("SELECT fp FROM FormationPlayer fp JOIN FETCH fp.player WHERE fp.formation.formationId = :formationId")
     List<FormationPlayer> findAllWithPlayerByFormationId(@Param("formationId") Long formationId);
+
+    /**
+     * 목록 썸네일용: 여러 포메이션의 1쿼터 좌표를 한 번의 쿼리로 조회합니다.
+     * 포메이션마다 따로 조회하는 N+1을 피하기 위해 IN 절을 사용합니다.
+     * @param formationIds 조회할 포메이션 ID 목록 (비어 있으면 호출하지 않아야 합니다)
+     */
+    @Query("SELECT fp.formation.formationId AS formationId, fp.coordX AS coordX, fp.coordY AS coordY " +
+            "FROM FormationPlayer fp WHERE fp.formation.formationId IN :formationIds AND fp.quarter = 1")
+    List<FormationThumbnailRow> findFirstQuarterPointsByFormationIds(@Param("formationIds") Collection<Long> formationIds);
 }
