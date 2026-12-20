@@ -67,6 +67,7 @@ public class FormationService {
                 .team(team)
                 .name(request.getName())
                 .build();
+        formation.updateMatchInfo(request.getMatchAt(), request.getMatchPlace(), request.getOpponent(), false);
         formation = formationRepository.save(formation);
 
         // 선수 배치 정보 저장
@@ -137,6 +138,11 @@ public class FormationService {
         entityManager.flush();
 
         existingFormation.updateName(request.getName());
+        existingFormation.updateMatchInfo(
+                request.getMatchAt(),
+                request.getMatchPlace(),
+                request.getOpponent(),
+                Boolean.TRUE.equals(request.getClearMatch()));
 
         // 새로운 정보 저장 (선수 배치)
         if (request.getPlacements() != null) {

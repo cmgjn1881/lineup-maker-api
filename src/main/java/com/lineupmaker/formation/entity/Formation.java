@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,16 @@ public class Formation {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    // 경기 일정 (선택). 모두 비어 있을 수 있다. match_at은 시점(Instant)이라 TIMESTAMPTZ 컬럼에 저장한다.
+    @Column(name = "match_at")
+    private Instant matchAt;
+
+    @Column(name = "match_place", length = 100)
+    private String matchPlace;
+
+    @Column(name = "opponent", length = 100)
+    private String opponent;
+
     @OneToMany(mappedBy = "formation", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<FormationQuarterReferee> quarterReferees = new ArrayList<>();
 
@@ -46,6 +57,33 @@ public class Formation {
         this.team = team;
         this.name = name;
         this.createdAt = LocalDateTime.now();
+    }
+
+    /**
+     * 경기 일정을 반영한다.
+     * - clear가 true면 세 값을 모두 지운다.
+     * - 그 외에는 null이 아닌 값만 바꾼다. 경기 정보를 모르는 구버전 앱이 수정 요청을 보내도
+     *   기존 경기 정보가 지워지지 않게 하기 위해서다. 빈 문자열은 해당 값을 지운다.
+     */
+    public void updateMatchInfo(Instant matchAt, String matchPlace, String opponent, boolean clear) {
+        if (clear) {
+            this.matchAt = null;
+            this.matchPlace = null;
+            this.opponent = null;
+        }
+        if (matchAt != null) {
+            this.matchAt = matchAt;
+        }
+        if (matchPlace != null) {
+            this.matchPlace = matchPlace.isBlank() ? null : matchPlace.trim();
+        }
+        if (opponent != null) {
+            this.opponent = opponent.isBlank() ? null : opponent.trim();
+        }
+    }
+
+    public Instant getMatchAtInstant() {
+        return matchAt;
     }
 
     public void updateName(String name) {

@@ -28,6 +28,11 @@ public class FormationResponse {
     // Referee Information
     private final Map<Integer, String> referees;
 
+    // Match Schedule (모두 비어 있을 수 있음)
+    private final Instant matchAt;
+    private final String matchPlace;
+    private final String opponent;
+
     public FormationResponse(Formation formation, List<FormationPlayerResponse> placements) {
         this.formationId = formation.getFormationId();
         this.name = formation.getName();
@@ -37,6 +42,9 @@ public class FormationResponse {
         this.teamName = formation.getTeam().getName();
 
         this.placements = placements;
+        this.matchAt = formation.getMatchAtInstant();
+        this.matchPlace = formation.getMatchPlace();
+        this.opponent = formation.getOpponent();
 
         this.referees = formation.getQuarterReferees().stream()
                 .collect(Collectors.toMap(

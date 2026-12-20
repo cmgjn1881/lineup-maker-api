@@ -52,4 +52,23 @@ class FormationPlayerRepositoryTest {
                 .extracting(FormationThumbnailRow::getCoordY)
                 .containsExactlyInAnyOrder(900, 150);
     }
+
+    @Autowired
+    private FormationRepository formationRepository;
+
+    @Test
+    void persistsMatchSchedule() {
+        Users user = em.persist(Users.builder().username("tester").build());
+        Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
+        Formation formation = Formation.builder().user(user).team(team).name("A").build();
+        formation.updateMatchInfo(java.time.Instant.parse("2026-12-19T23:00:00Z"), "탄천 풋살장", "강남 유나이티드", false);
+        Long id = em.persistAndFlush(formation).getFormationId();
+        em.clear();
+
+        Formation loaded = formationRepository.findById(id).orElseThrow();
+
+        assertThat(loaded.getMatchAtInstant()).isEqualTo(java.time.Instant.parse("2026-12-19T23:00:00Z"));
+        assertThat(loaded.getMatchPlace()).isEqualTo("탄천 풋살장");
+        assertThat(loaded.getOpponent()).isEqualTo("강남 유나이티드");
+    }
 }
