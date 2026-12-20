@@ -71,7 +71,6 @@ public class Formation {
             this.matchAt = null;
             this.matchPlace = null;
             this.opponent = null;
-            return;
         }
         if (matchAt != null) {
             this.matchAt = LocalDateTime.ofInstant(matchAt, ZoneOffset.UTC);

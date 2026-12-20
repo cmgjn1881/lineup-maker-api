@@ -38,6 +38,6 @@ public class FormationCreateRequest {
     @Schema(description = "상대 팀 (선택). 빈 문자열이면 지웁니다.", example = "강남 유나이티드")
     private String opponent;
 
-    @Schema(description = "true면 경기 일정을 모두 지웁니다 (수정 시에만 의미 있음).", example = "false")
+    @Schema(description = "true면 기존 경기 일정을 지우고 이번에 보낸 값으로 바꿉니다 (수정 시에만 의미 있음). 보내지 않거나 false면 null 필드는 기존 값을 유지합니다.", example = "false")
     private Boolean clearMatch;
 }

@@ -48,14 +48,27 @@ class FormationMatchInfoTest {
     }
 
     @Test
-    void clearRemovesEverything() {
+    void clearWithoutValuesRemovesEverything() {
         Formation formation = formation();
         formation.updateMatchInfo(Instant.parse("2026-12-19T23:00:00Z"), "탄천 풋살장", "강남 유나이티드", false);
 
-        formation.updateMatchInfo(Instant.parse("2027-01-01T00:00:00Z"), "무시됨", "무시됨", true);
+        formation.updateMatchInfo(null, null, null, true);
 
         assertThat(formation.getMatchAtInstant()).isNull();
         assertThat(formation.getMatchPlace()).isNull();
         assertThat(formation.getOpponent()).isNull();
+    }
+
+    @Test
+    void clearReplacesWithGivenValues() {
+        Formation formation = formation();
+        formation.updateMatchInfo(Instant.parse("2026-12-19T23:00:00Z"), "탄천 풋살장", "강남 유나이티드", false);
+
+        // 날짜만 지우고 상대 팀만 남기는 경우: clear + 남길 값만 보낸다
+        formation.updateMatchInfo(null, null, "강남 유나이티드", true);
+
+        assertThat(formation.getMatchAtInstant()).isNull();
+        assertThat(formation.getMatchPlace()).isNull();
+        assertThat(formation.getOpponent()).isEqualTo("강남 유나이티드");
     }
 }
