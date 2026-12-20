@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,9 +38,9 @@ public class Formation {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    // 경기 일정 (선택). 모두 비어 있을 수 있다. match_at은 created_at과 같이 UTC로 저장한다.
+    // 경기 일정 (선택). 모두 비어 있을 수 있다. match_at은 시점(Instant)이라 TIMESTAMPTZ 컬럼에 저장한다.
     @Column(name = "match_at")
-    private LocalDateTime matchAt;
+    private Instant matchAt;
 
     @Column(name = "match_place", length = 100)
     private String matchPlace;
@@ -73,7 +72,7 @@ public class Formation {
             this.opponent = null;
         }
         if (matchAt != null) {
-            this.matchAt = LocalDateTime.ofInstant(matchAt, ZoneOffset.UTC);
+            this.matchAt = matchAt;
         }
         if (matchPlace != null) {
             this.matchPlace = matchPlace.isBlank() ? null : matchPlace.trim();
@@ -84,7 +83,7 @@ public class Formation {
     }
 
     public Instant getMatchAtInstant() {
-        return matchAt == null ? null : matchAt.toInstant(ZoneOffset.UTC);
+        return matchAt;
     }
 
     public void updateName(String name) {
