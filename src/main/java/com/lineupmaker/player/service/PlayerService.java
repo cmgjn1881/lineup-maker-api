@@ -19,6 +19,22 @@ import java.util.UUID;
 public class PlayerService {
 
     private static final int MAX_PLAYERS_PER_TEAM = 30;
+    // DB 제약조건 player_back_number_check와 같은 범위
+    static final int MIN_BACK_NUMBER = 1;
+    static final int MAX_BACK_NUMBER = 99;
+
+    /**
+     * 등번호가 허용 범위(1~99)인지 확인한다. 벗어나면 DB 제약조건 위반(500) 대신 400으로 응답하도록 미리 막는다.
+     */
+    static void validateBackNumber(Integer backNumber) {
+        if (backNumber == null) {
+            throw new IllegalArgumentException("등번호를 입력해 주세요.");
+        }
+        if (backNumber < MIN_BACK_NUMBER || backNumber > MAX_BACK_NUMBER) {
+            throw new IllegalArgumentException(
+                    "등번호는 " + MIN_BACK_NUMBER + "~" + MAX_BACK_NUMBER + " 사이여야 합니다.");
+        }
+    }
 
     private final PlayerRepository playerRepository;
     private final TeamRepository teamRepository;
@@ -32,6 +48,8 @@ public class PlayerService {
         if (!team.getOwner().getUserId().equals(ownerId)) {
             throw new IllegalArgumentException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         }
+
+        validateBackNumber(request.getBackNumber());
 
         long currentPlayerCount = playerRepository.countByTeamTeamId(teamId);
         if (currentPlayerCount >= MAX_PLAYERS_PER_TEAM) {
@@ -63,10 +81,13 @@ public class PlayerService {
             throw new IllegalArgumentException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
-        if (player.getBackNumber().equals(request.getBackNumber())) {
+        // 등번호를 보내지 않았거나(부분 수정) 그대로면 중복 검사 없이 나머지만 수정한다
+        if (request.getBackNumber() == null || player.getBackNumber().equals(request.getBackNumber())) {
             player.updateDetails(request.getName(), request.getPosition(), request.getBackNumber());
             return player;
         }
+
+        validateBackNumber(request.getBackNumber());
 
         Team team = player.getTeam();
         playerRepository.findByTeamAndBackNumber(team, request.getBackNumber())
