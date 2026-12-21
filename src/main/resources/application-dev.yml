@@ -3,6 +3,9 @@ app:
   base-url: http://localhost:8080
 
 spring:
+  config:
+    # 로컬에서는 프로젝트 루트의 .env를 읽는다. (운영은 Render 환경변수 사용, 파일 없으면 무시)
+    import: optional:file:.env[.properties]
   jpa:
     hibernate:
       ddl-auto: update

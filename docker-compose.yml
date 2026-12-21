@@ -1,8 +1,10 @@
-version: '3.8'
+# 로컬 개발용 DB/Redis. 운영(Supabase Postgres 17.6, Upstash Redis)과 최대한 같게 맞춘다.
+# 값은 .env에서 읽는다. 계정/DB는 postgres-data/가 비어 있을 때(최초 기동) 한 번만 생성된다.
 services:
 
   postgres:
-    image: postgres:16-alpine
+    # Supabase 운영 버전(17.6.1.x)과 같은 메이저/마이너
+    image: postgres:17.6-alpine
     container_name: my-spring-postgres
     ports:
       - "5432:5432"
@@ -10,7 +12,9 @@ services:
       POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME}
       POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-      TZ: Asia/Seoul
+      # Supabase는 UTC. TIMESTAMP WITHOUT TIME ZONE 컬럼의 DEFAULT NOW() 값이 같도록 맞춘다.
+      TZ: UTC
+      PGTZ: UTC
     volumes:
       - ./postgres-data:/var/lib/postgresql/data
       # PostgreSQL 공식 이미지의 초기화 경로는 /docker-entrypoint-initdb.d 입니다.
@@ -20,12 +24,10 @@ services:
   redis:
     image: redis:7.2.5-alpine
     container_name: my-spring-redis
+    # Upstash처럼 비밀번호 인증을 요구한다. (TLS는 로컬에서 생략: SPRING_REDIS_SSL_ENABLED=false)
+    command: ["redis-server", "--requirepass", "${SPRING_REDIS_PASSWORD}"]
     ports:
       - "6379:6379"
     volumes:
       - ./redis-data:/data
     restart: always
-
-# 데이터 영속성을 위한 볼륨 정의
-volumes:
-  mysql-data:
