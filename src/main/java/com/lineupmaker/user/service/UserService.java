@@ -1,11 +1,13 @@
 package com.lineupmaker.user.service;
 
+import com.lineupmaker.common.exception.InvalidRefreshTokenException;
 import com.lineupmaker.user.dto.*;
 import com.lineupmaker.user.entity.RefreshToken;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.jwt.JwtTokenProvider;
 import com.lineupmaker.user.repository.RefreshTokenRepository;
 import com.lineupmaker.user.repository.UserRepository;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -136,17 +138,24 @@ public class UserService {
 
     @Transactional
     public TokenRefreshResponse refreshAccessToken(String refreshTokenValue) {
-        if (!tokenProvider.validateToken(refreshTokenValue)) {
-            throw new IllegalArgumentException("유효하지 않거나 만료된 Refresh Token입니다.");
+        // 리프레시 토큰 검증 실패는 모두 401로 응답한다 (클라이언트는 다시 로그인)
+        UUID userId;
+        try {
+            // validateToken은 형식 오류·서명 불일치·만료 시 예외를 던지고, 그 밖의 실패는 false를 반환한다
+            if (!StringUtils.hasText(refreshTokenValue) || !tokenProvider.validateToken(refreshTokenValue)) {
+                throw new InvalidRefreshTokenException("유효하지 않거나 만료된 Refresh Token입니다.");
+            }
+            userId = UUID.fromString(tokenProvider.getSubject(refreshTokenValue));
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new InvalidRefreshTokenException("유효하지 않거나 만료된 Refresh Token입니다.");
         }
 
-        UUID userId = UUID.fromString(tokenProvider.getSubject(refreshTokenValue));
         RefreshToken storedToken = refreshTokenRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("등록되지 않은 Refresh Token입니다."));
+                .orElseThrow(() -> new InvalidRefreshTokenException("등록되지 않은 Refresh Token입니다."));
 
         if (!storedToken.getRefreshToken().equals(refreshTokenValue)) {
             refreshTokenRepository.deleteById(userId);
-            throw new IllegalArgumentException("토큰 값이 일치하지 않습니다. (탈취 의심)");
+            throw new InvalidRefreshTokenException("토큰 값이 일치하지 않습니다. (탈취 의심)");
         }
 
         String newAccessToken = tokenProvider.createToken(userId.toString(), "USER");
