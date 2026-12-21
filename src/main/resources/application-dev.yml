@@ -3,9 +3,14 @@ app:
   base-url: http://localhost:8080
 
 spring:
+  config:
+    # 로컬에서는 프로젝트 루트의 .env를 읽는다. (운영은 Render 환경변수 사용, 파일 없으면 무시)
+    import: optional:file:.env[.properties]
   jpa:
     hibernate:
-      ddl-auto: update
+      # 스키마는 docker/postgres/init/01_schema.sql(운영 덤프)과 docs/migrations로 관리한다.
+      # Hibernate는 엔티티와 스키마가 맞는지 확인만 하고 바꾸지 않는다 (운영과 같은 흐름).
+      ddl-auto: validate
     properties:
       hibernate:
         format_sql: true # SQL 로그를 예쁘게 포맷팅

@@ -35,6 +35,25 @@ import java.util.stream.Collectors;
 public class FormationService {
 
     private static final int MAX_FORMATIONS_PER_TEAM = 32;
+    // DB 컬럼 formation_quarter_referee.referee_name VARCHAR(50)과 같은 길이
+    static final int MAX_REFEREE_NAME_LENGTH = 50;
+
+    /**
+     * 심판 이름이 DB 컬럼 길이(50자)를 넘지 않는지 확인한다. 넘으면 DB 오류(500) 대신 400으로 응답하도록 미리 막는다.
+     * 길이는 PostgreSQL VARCHAR처럼 글자(코드 포인트) 수로 센다. 빈 이름은 저장하지 않으므로 검사하지 않는다.
+     */
+    static void validateReferees(Map<Integer, String> referees) {
+        if (referees == null) {
+            return;
+        }
+        referees.forEach((quarter, refereeName) -> {
+            if (StringUtils.hasText(refereeName)
+                    && refereeName.codePointCount(0, refereeName.length()) > MAX_REFEREE_NAME_LENGTH) {
+                throw new IllegalArgumentException(
+                        quarter + "쿼터 심판 이름은 " + MAX_REFEREE_NAME_LENGTH + "자 이하여야 합니다.");
+            }
+        });
+    }
 
     private final FormationRepository formationRepository;
     private final FormationPlayerRepository placementRepository;
@@ -47,6 +66,7 @@ public class FormationService {
 
     @Transactional
     public Formation createFormation(FormationCreateRequest request, UUID currentUserId) {
+        validateReferees(request.getReferees());
 
         Users user = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
@@ -124,6 +144,8 @@ public class FormationService {
 
     @Transactional
     public Formation updateFormation(Long formationId, FormationCreateRequest request, UUID currentUserId) {
+        // 기존 배치·심판 정보를 지우기 전에 검사한다
+        validateReferees(request.getReferees());
         Formation existingFormation = formationRepository.findByIdWithUserAndTeam(formationId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다."));
 

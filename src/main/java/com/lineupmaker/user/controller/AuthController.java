@@ -24,19 +24,21 @@ public class AuthController {
 
     private final UserService userService;
 
-    @Operation(summary = "회원가입")
-    @PostMapping("/signup")
-    public ResponseEntity<String> signup(@RequestBody SignUpRequest request) {
-        userService.signup(request);
-        return ResponseEntity.ok("회원가입이 성공적으로 완료되었습니다.");
-    }
-
-    @Operation(summary = "로그인")
-    @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
-        LoginResponse response = userService.login(request);
-        return ResponseEntity.ok(response);
-    }
+    // [비활성화] 서비스는 카카오 로그인만 허용한다. 이메일 회원가입/로그인 엔드포인트는 막아 둔다.
+    // 다시 열려면 아래 두 메서드와 SecurityConfig의 permitAll 경로 주석을 함께 해제한다.
+//    @Operation(summary = "회원가입")
+//    @PostMapping("/signup")
+//    public ResponseEntity<String> signup(@RequestBody SignUpRequest request) {
+//        userService.signup(request);
+//        return ResponseEntity.ok("회원가입이 성공적으로 완료되었습니다.");
+//    }
+//
+//    @Operation(summary = "로그인")
+//    @PostMapping("/login")
+//    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
+//        LoginResponse response = userService.login(request);
+//        return ResponseEntity.ok(response);
+//    }
 
     @Operation(summary = "소셜 로그인 (카카오)")
     @PostMapping("/social-login")
