@@ -27,8 +27,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         // 토큰 검증이 필요 없는 경로를 지정합니다.
-        return path.startsWith("/api/auth/signup") ||
-                path.startsWith("/api/auth/login") ||
+        // [비활성화] 이메일 회원가입/로그인은 막아 둔다 (카카오 로그인만 허용). AuthController 참고.
+        return // path.startsWith("/api/auth/signup") ||
+                // path.startsWith("/api/auth/login") ||
                 path.startsWith("//api/auth/refresh") ||
                 path.startsWith("/api/auth/logout") ||
                 path.startsWith("/api/auth/token/exchange") ||

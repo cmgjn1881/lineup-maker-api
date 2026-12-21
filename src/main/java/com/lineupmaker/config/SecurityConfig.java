@@ -45,8 +45,9 @@ public class SecurityConfig {
                                 // 외부 헬스 체크 경로
                                 "/healthz",
                                 // 인증 관련 경로
-                                "/api/auth/signup",
-                                "/api/auth/login",
+                                // [비활성화] 이메일 회원가입/로그인은 막아 둔다 (카카오 로그인만 허용). AuthController 참고.
+                                // "/api/auth/signup",
+                                // "/api/auth/login",
                                 "/api/auth/social-login",
                                 "/api/auth/refresh",
                                 "/api/auth/logout",
