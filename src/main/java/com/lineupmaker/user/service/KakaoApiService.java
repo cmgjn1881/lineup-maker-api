@@ -1,26 +1,46 @@
 package com.lineupmaker.user.service;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.lineupmaker.common.exception.ExternalApiUnavailableException;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.client.ClientHttpRequestFactories;
+import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.reactive.function.BodyInserters;
-import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+
+import java.time.Duration;
 
 @Slf4j
 @Service
 public class KakaoApiService {
 
-    private final WebClient webClient;
+    // 카카오 응답이 멈췄을 때 요청 스레드가 무한정 묶이지 않도록 타임아웃을 둔다
+    private static final ClientHttpRequestFactorySettings HTTP_SETTINGS = ClientHttpRequestFactorySettings.DEFAULTS
+            .withConnectTimeout(Duration.ofSeconds(5))
+            .withReadTimeout(Duration.ofSeconds(10));
+
+    // WebFlux(Reactor Netty) 없이 동기 HTTP 클라이언트로 호출한다 (메모리 절약)
+    private final RestClient restClient;
     private final String kakaoAdminKey;
 
-    public KakaoApiService(WebClient.Builder webClientBuilder, @Value("${kakao.admin.key}") String kakaoAdminKey) {
-        this.webClient = webClientBuilder.baseUrl("https://kapi.kakao.com").build();
+    static final String KAKAO_UNAVAILABLE_MESSAGE = "카카오 서버 응답이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.";
+
+    public KakaoApiService(
+            RestClient.Builder restClientBuilder,
+            @Value("${kakao.admin.key}") String kakaoAdminKey,
+            @Value("${kakao.api.base-url:https://kapi.kakao.com}") String kakaoApiBaseUrl) {
+        this.restClient = restClientBuilder
+                .baseUrl(kakaoApiBaseUrl)
+                .requestFactory(ClientHttpRequestFactories.get(HTTP_SETTINGS))
+                .build();
         this.kakaoAdminKey = kakaoAdminKey;
     }
 
@@ -31,12 +51,15 @@ public class KakaoApiService {
      */
     public KakaoUserInfo getUserInfo(String accessToken) {
         try {
-            return webClient.get()
+            return restClient.get()
                     .uri("/v2/user/me")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                     .retrieve()
-                    .bodyToMono(KakaoUserInfo.class)
-                    .block();
+                    .body(KakaoUserInfo.class);
+        } catch (ResourceAccessException | HttpServerErrorException e) {
+            // 타임아웃·연결 실패·카카오 5xx: 토큰 문제가 아니라 카카오 쪽 장애이므로 503으로 구분한다
+            log.warn("Kakao API unavailable while getting user info: {}", e.getMessage());
+            throw new ExternalApiUnavailableException(KAKAO_UNAVAILABLE_MESSAGE, e);
         } catch (Exception e) {
             log.error("Failed to get user info from Kakao.", e);
             throw new IllegalArgumentException("유효하지 않은 카카오 토큰입니다.");
@@ -53,14 +76,13 @@ public class KakaoApiService {
         formData.add("target_id", providerId);
 
         try {
-            webClient.post()
+            restClient.post()
                     .uri("/v1/user/unlink")
                     .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + kakaoAdminKey)
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(BodyInserters.fromFormData(formData))
+                    .body(formData)
                     .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
+                    .toBodilessEntity();
             log.info("Kakao user unlinked successfully with admin key for providerId: {}", providerId);
         } catch (Exception e) {
             log.error("Failed to unlink user from Kakao with admin key for providerId: {}", providerId, e);

@@ -46,32 +46,40 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String jwt = jwtTokenProvider.resolveToken(request);
 
-        if (StringUtils.hasText(jwt) && jwtTokenProvider.validateToken(jwt)) {
+        // 서명 검증은 한 번만 하고, 얻은 Claims를 아래에서 그대로 쓴다
+        Claims claims = StringUtils.hasText(jwt) ? jwtTokenProvider.validateAndGetClaims(jwt) : null;
+
+        if (claims != null) {
             if (redisTemplate.hasKey("blacklist:" + jwt)) {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.getWriter().write("인증 실패: 무효화된 토큰입니다.");
+                writeUnauthorized(response, "인증 실패: 무효화된 토큰입니다.");
                 return;
             }
 
             try {
-                Claims claims = jwtTokenProvider.getAllClaims(jwt);
                 String tokenType = claims.get("token_type", String.class);
 
                 if (!"access".equals(tokenType)) {
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    response.getWriter().write("인증 실패: Access Token만 사용할 수 있습니다.");
+                    writeUnauthorized(response, "인증 실패: Access Token만 사용할 수 있습니다.");
                     return;
                 }
 
-                Authentication authentication = jwtTokenProvider.getAuthentication(jwt);
+                Authentication authentication = jwtTokenProvider.getAuthentication(claims, jwt);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
             } catch (Exception e) {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.getWriter().write("인증 실패: 토큰 구조가 유효하지 않습니다.");
+                writeUnauthorized(response, "인증 실패: 토큰 구조가 유효하지 않습니다.");
                 return;
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * 401 응답에 메시지를 쓴다. 인코딩을 지정하지 않으면 기본값(ISO-8859-1)으로 쓰여 한글이 깨지므로 UTF-8로 지정한다.
+     */
+    private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("text/plain;charset=UTF-8");
+        response.getWriter().write(message);
     }
 }

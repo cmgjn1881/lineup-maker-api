@@ -24,6 +24,8 @@ import java.util.Date;
 public class JwtTokenProvider {
 
     private final Key key;
+    // 파서는 스레드 안전하므로 한 번 만들어 재사용한다 (요청마다 새로 만들지 않음)
+    private final JwtParser parser;
     private final long tokenValidityInMilliseconds;
     private final long refreshTokenValidityInSeconds;
 
@@ -34,18 +36,15 @@ public class JwtTokenProvider {
 
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         this.key = Keys.hmacShaKeyFor(keyBytes);
+        this.parser = Jwts.parser()
+                .verifyWith((SecretKey) this.key)
+                .build();
         this.tokenValidityInMilliseconds = tokenValidityInSeconds * 1000;
         this.refreshTokenValidityInSeconds = refreshTokenValidityInSeconds;
     }
 
-    private JwtParser createParser() {
-        return Jwts.parser()
-                .verifyWith((SecretKey) this.key)
-                .build();
-    }
-
     private Jws<Claims> parseToken(String token) {
-        return createParser().parseSignedClaims(token);
+        return parser.parseSignedClaims(token);
     }
 
     public Claims getAllClaims(String token) {
@@ -102,12 +101,16 @@ public class JwtTokenProvider {
     }
 
     public boolean validateToken(String token) {
+        return validateAndGetClaims(token) != null;
+    }
+
+    /**
+     * 토큰을 한 번만 검증하고 Claims를 돌려준다. 실패 처리는 validateToken과 같다.
+     * 형식 오류·서명 불일치·만료는 예외를 던지고, 그 밖의 실패는 null을 반환한다.
+     */
+    public Claims validateAndGetClaims(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith((SecretKey) key)
-                    .build()
-                    .parseSignedClaims(token);
-            return true;
+            return parseToken(token).getPayload();
         } catch (io.jsonwebtoken.security.SecurityException | MalformedJwtException e) {
             System.err.println("Invalid JWT signature or format: " + e.getMessage());
             throw e;
@@ -119,12 +122,11 @@ public class JwtTokenProvider {
         } catch (IllegalArgumentException e) {
             System.err.println("JWT claims string is empty: " + e.getMessage());
         }
-        return false;
+        return null;
     }
 
-    public Authentication getAuthentication(String token) {
-        Claims claims = getAllClaims(token);
-
+    /** 이미 검증한 Claims로 Authentication을 만든다 (토큰을 다시 파싱하지 않음). */
+    public Authentication getAuthentication(Claims claims, String token) {
         String role = claims.get("role", String.class);
         GrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + role);
         Collection<? extends GrantedAuthority> authorities = Collections.singletonList(authority);

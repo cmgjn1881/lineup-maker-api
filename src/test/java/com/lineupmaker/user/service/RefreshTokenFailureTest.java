@@ -30,7 +30,7 @@ class RefreshTokenFailureTest {
     private final JwtTokenProvider tokenProvider = new JwtTokenProvider(SECRET, 3600, 604800);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
     private final UserService userService =
-            new UserService(null, null, tokenProvider, refreshTokenRepository, null, null);
+            new UserService(null, null, tokenProvider, refreshTokenRepository, null, null, null);
 
     private void assertUnauthorized(String refreshToken, String message) {
         assertThatThrownBy(() -> userService.refreshAccessToken(refreshToken))

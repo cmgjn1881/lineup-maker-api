@@ -8,6 +8,12 @@ jwt:
 server:
   port: ${PORT:8080}
   forward-headers-strategy: NATIVE
+  tomcat:
+    threads:
+      # 기본값 200은 Render 무료 플랜(512MB, 0.1 CPU)에 과하다. DB 커넥션 풀도 3개라
+      # 동시에 처리할 수 있는 요청 수가 적으므로 스레드를 줄여 메모리를 아낀다.
+      max: 20
+      min-spare: 2
   # server.address는 각 프로필(dev, prod)에서 정의
 
 kakao:
