@@ -46,7 +46,7 @@ public class FormationController {
         }
     }
 
-    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다. 각 항목의 thumbnail에는 1쿼터 선수 좌표(0~1000)가 들어 있습니다.")
+    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다. 각 항목의 thumbnail에는 1쿼터 선수 좌표(0~1000)와 등번호·포지션이, filledQuarters에는 선수가 배치된 쿼터 수(0~4)가 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     public ResponseEntity<List<FormationListResponse>> getFormations(
@@ -58,10 +58,12 @@ public class FormationController {
         UUID ownerId = UUID.fromString(userDetails.getUsername());
         List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
         Map<Long, List<FormationThumbnailPoint>> thumbnails = formationService.getFirstQuarterThumbnails(formations);
+        Map<Long, Integer> filledQuarters = formationService.getFilledQuarterCounts(formations);
         List<FormationListResponse> responses = formations.stream()
                 .map(formation -> new FormationListResponse(
                         formation,
-                        thumbnails.getOrDefault(formation.getFormationId(), List.of())))
+                        thumbnails.getOrDefault(formation.getFormationId(), List.of()),
+                        filledQuarters.getOrDefault(formation.getFormationId(), 0)))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);
     }

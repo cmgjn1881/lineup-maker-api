@@ -8,6 +8,7 @@ import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.entity.FormationPlayer;
 import com.lineupmaker.formation.entity.FormationQuarterReferee;
 import com.lineupmaker.formation.repository.FormationPlayerRepository;
+import com.lineupmaker.formation.repository.FormationQuarterCountRow;
 import com.lineupmaker.formation.repository.FormationQuarterRefereeRepository;
 import com.lineupmaker.formation.repository.FormationRepository;
 import com.lineupmaker.formation.repository.FormationThumbnailRow;
@@ -220,8 +221,24 @@ public class FormationService {
                 .collect(Collectors.groupingBy(
                         FormationThumbnailRow::getFormationId,
                         Collectors.mapping(
-                                row -> new FormationThumbnailPoint(row.getCoordX(), row.getCoordY()),
+                                row -> new FormationThumbnailPoint(
+                                        row.getCoordX(), row.getCoordY(), row.getBackNumber(), row.getPosition()),
                                 Collectors.toList())));
+    }
+
+    /**
+     * 포메이션 목록의 "N/4쿼터 작성" 표시용으로, 포메이션 ID별 배치된 쿼터 수를 반환합니다. 쿼리는 한 번만 실행됩니다.
+     * 배치가 없는 포메이션은 맵에 없으므로 호출하는 쪽에서 0으로 처리합니다.
+     */
+    public Map<Long, Integer> getFilledQuarterCounts(List<Formation> formations) {
+        if (formations.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> formationIds = formations.stream().map(Formation::getFormationId).toList();
+        return placementRepository.countFilledQuartersByFormationIds(formationIds).stream()
+                .collect(Collectors.toMap(
+                        FormationQuarterCountRow::getFormationId,
+                        row -> row.getFilledQuarters().intValue()));
     }
 
     @Transactional
