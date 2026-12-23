@@ -7,6 +7,8 @@
 --             \restrict 토큰 줄 제거
 --
 -- 운영 스키마를 바꿀 때는 docs/migrations에 SQL을 추가하고, 이 파일도 다시 덤프해 갱신한다.
+-- 2026-12-23: docs/migrations/2026-12-23_add_foreign_key_indexes.sql의 인덱스 4개를 손으로 추가
+--             (pg_dump 출력 형식과 순서에 맞춤. 다음에 다시 덤프하면 같은 내용이 나와야 한다)
 
 --
 -- PostgreSQL database dump
@@ -299,6 +301,30 @@ ALTER TABLE ONLY public.team
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (user_id);
+
+--
+-- Name: idx_formation_player_player_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_formation_player_player_id ON public.formation_player USING btree (player_id);
+
+--
+-- Name: idx_formation_team_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_formation_team_id ON public.formation USING btree (team_id);
+
+--
+-- Name: idx_formation_user_id_team_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_formation_user_id_team_id ON public.formation USING btree (user_id, team_id);
+
+--
+-- Name: idx_team_owner_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_team_owner_id ON public.team USING btree (owner_id);
 
 --
 -- Name: unique_local_email_idx; Type: INDEX; Schema: public; Owner: -
