@@ -4,6 +4,7 @@ import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationPlayerResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
 import com.lineupmaker.formation.dto.FormationThumbnailPoint;
+import com.lineupmaker.formation.dto.PlayerPlacementDto;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.entity.FormationPlayer;
 import com.lineupmaker.formation.entity.FormationQuarterReferee;
@@ -18,16 +19,19 @@ import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.team.repository.TeamRepository;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.repository.UserRepository;
-import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -65,8 +69,6 @@ public class FormationService {
     private final UserRepository userRepository;
     private final PlayerRepository playerRepository;
 
-    private final EntityManager entityManager;
-
     @Transactional
     public Formation createFormation(FormationCreateRequest request, UUID currentUserId) {
         validateReferees(request.getReferees());
@@ -94,27 +96,7 @@ public class FormationService {
         formation = formationRepository.save(formation);
 
         // 선수 배치 정보 저장
-        if (request.getPlacements() != null) {
-            final Formation savedFormation = formation;
-            request.getPlacements().forEach(placementDto -> {
-                Player player = playerRepository.findById(placementDto.getPlayerId())
-                        .orElseThrow(() -> new IllegalArgumentException("선수 ID를 찾을 수 없습니다: " + placementDto.getPlayerId()));
-
-                if (!player.getTeam().getTeamId().equals(request.getTeamId())) {
-                    throw new IllegalArgumentException("선수가 해당 팀 소속이 아닙니다.");
-                }
-
-                FormationPlayer placement = FormationPlayer.builder()
-                        .formation(savedFormation)
-                        .player(player)
-                        .quarter(placementDto.getQuarter())
-                        .coordX(placementDto.getCoordX())
-                        .coordY(placementDto.getCoordY())
-                        .build();
-
-                placementRepository.save(placement);
-            });
-        }
+        savePlacements(formation, request.getTeamId(), request.getPlacements());
 
         // 심판 정보 저장
         saveQuarterReferees(formation, request.getReferees());
@@ -156,11 +138,10 @@ public class FormationService {
             throw new IllegalArgumentException("이 포메이션을 수정할 권한이 없습니다.");
         }
 
-        // 기존 정보 삭제 (선수 배치 및 심판 정보)
-        placementRepository.deleteAll(placementRepository.findByFormationFormationId(formationId));
-        quarterRefereeRepository.deleteByFormation(existingFormation); // 기존 심판 정보 삭제
-
-        entityManager.flush();
+        // 기존 정보 삭제 (선수 배치 및 심판 정보). 조회 없이 DELETE 한 번씩만 실행한다.
+        // 벌크 DELETE는 바로 실행되므로, 아래에서 새로 저장하는 행과 유니크 제약이 겹치지 않는다.
+        placementRepository.deleteByFormationId(formationId);
+        quarterRefereeRepository.deleteByFormationId(formationId);
 
         existingFormation.updateName(request.getName());
         existingFormation.updateMatchInfo(
@@ -170,26 +151,7 @@ public class FormationService {
                 Boolean.TRUE.equals(request.getClearMatch()));
 
         // 새로운 정보 저장 (선수 배치)
-        if (request.getPlacements() != null) {
-            request.getPlacements().forEach(placementDto -> {
-                Player player = playerRepository.findById(placementDto.getPlayerId())
-                        .orElseThrow(() -> new IllegalArgumentException("선수 ID를 찾을 수 없습니다: " + placementDto.getPlayerId()));
-
-                if (!player.getTeam().getTeamId().equals(existingFormation.getTeam().getTeamId())) {
-                    throw new IllegalArgumentException("선수가 해당 팀 소속이 아닙니다.");
-                }
-
-                FormationPlayer placement = FormationPlayer.builder()
-                        .formation(existingFormation)
-                        .player(player)
-                        .quarter(placementDto.getQuarter())
-                        .coordX(placementDto.getCoordX())
-                        .coordY(placementDto.getCoordY())
-                        .build();
-
-                placementRepository.save(placement);
-            });
-        }
+        savePlacements(existingFormation, existingFormation.getTeam().getTeamId(), request.getPlacements());
 
         // 새로운 정보 저장 (심판)
         saveQuarterReferees(existingFormation, request.getReferees());
@@ -252,6 +214,45 @@ public class FormationService {
         
         // Formation 엔티티의 Cascade 설정으로 인해 FormationPlayer와 FormationQuarterReferee는 자동으로 삭제됨
         formationRepository.delete(existingFormation);
+    }
+
+    /**
+     * 선수 배치를 저장한다. 배치마다 선수를 따로 조회하지 않고, 필요한 선수를 한 번의 쿼리로 가져온다.
+     * 없는 선수 ID나 다른 팀 선수가 있으면 예외를 던진다 (트랜잭션 전체가 롤백된다).
+     */
+    private void savePlacements(Formation formation, Long teamId, List<PlayerPlacementDto> placementDtos) {
+        if (placementDtos == null || placementDtos.isEmpty()) {
+            return;
+        }
+
+        Set<Long> playerIds = new HashSet<>();
+        for (PlayerPlacementDto dto : placementDtos) {
+            if (dto.getPlayerId() == null) {
+                throw new IllegalArgumentException("선수 ID를 찾을 수 없습니다: null");
+            }
+            playerIds.add(dto.getPlayerId());
+        }
+        Map<Long, Player> playersById = playerRepository.findAllById(playerIds).stream()
+                .collect(Collectors.toMap(Player::getPlayerId, Function.identity()));
+
+        List<FormationPlayer> placements = new ArrayList<>(placementDtos.size());
+        for (PlayerPlacementDto dto : placementDtos) {
+            Player player = playersById.get(dto.getPlayerId());
+            if (player == null) {
+                throw new IllegalArgumentException("선수 ID를 찾을 수 없습니다: " + dto.getPlayerId());
+            }
+            if (!player.getTeam().getTeamId().equals(teamId)) {
+                throw new IllegalArgumentException("선수가 해당 팀 소속이 아닙니다.");
+            }
+            placements.add(FormationPlayer.builder()
+                    .formation(formation)
+                    .player(player)
+                    .quarter(dto.getQuarter())
+                    .coordX(dto.getCoordX())
+                    .coordY(dto.getCoordY())
+                    .build());
+        }
+        placementRepository.saveAll(placements);
     }
 
     // 심판 정보 저장을 위한 헬퍼 메소드

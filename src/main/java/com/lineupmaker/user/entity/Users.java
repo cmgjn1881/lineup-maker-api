@@ -73,11 +73,6 @@ public class Users {
         this.isVerified = true;
     }
 
-    // ✨ [추가] 탈퇴 상태로 변경하는 메서드
-    public void markAsWithdrawn() {
-        this.status = "WITHDRAWN";
-    }
-
     // ✨ [추가] 활성 상태로 변경하는 메서드 (재활성화 시)
     public void activate() {
         this.status = "ACTIVE";

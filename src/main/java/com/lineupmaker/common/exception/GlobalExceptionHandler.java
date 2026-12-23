@@ -33,6 +33,18 @@ public class GlobalExceptionHandler {
                 .body(response);
     }
 
+    /**
+     * 외부 API(카카오) 장애. 사용자 잘못이 아니므로 503으로 응답해 잠시 후 다시 시도하도록 안내한다.
+     */
+    @ExceptionHandler(ExternalApiUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleExternalApiUnavailableException(ExternalApiUnavailableException ex) {
+        log.warn("External API Unavailable: {}", ex.getMessage());
+        ErrorResponse response = new ErrorResponse(HttpStatus.SERVICE_UNAVAILABLE.value(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(response);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex) {
         log.error("Illegal Argument: {}", ex.getMessage(), ex); // 에러 로그 기록

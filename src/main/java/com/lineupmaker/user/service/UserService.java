@@ -12,7 +12,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.util.UUID;
@@ -29,6 +31,7 @@ public class UserService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final RedisTemplate<String, Object> redisTemplate;
     private final KakaoApiService kakaoApiService;
+    private final TransactionTemplate transactionTemplate;
 
     @Transactional
     public void signup(SignUpRequest request) {
@@ -69,7 +72,13 @@ public class UserService {
         return createAndSaveTokens(user);
     }
 
-    @Transactional // [수정] 이 메소드를 쓰기 가능한 트랜잭션으로 만듭니다.
+    /**
+     * 카카오 호출은 트랜잭션 밖에서 하고, DB 작업만 트랜잭션으로 묶는다.
+     * 트랜잭션이 열려 있으면 DB 커넥션을 잡고 있으므로, 카카오가 느릴 때(최대 15초)
+     * 커넥션 풀(3개)이 바닥나 다른 API까지 멈추는 것을 막기 위해서다.
+     * (NOT_SUPPORTED: 클래스에 붙은 readOnly 트랜잭션도 열지 않는다)
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse socialLogin(SocialLoginRequest request) {
         if (!"kakao".equalsIgnoreCase(request.getProvider())) {
             throw new IllegalArgumentException("지원하지 않는 소셜 로그인입니다.");
@@ -77,10 +86,11 @@ public class UserService {
 
         KakaoApiService.KakaoUserInfo kakaoUserInfo = kakaoApiService.getUserInfo(request.getAccessToken());
 
-        return findOrCreateUserAndLogin(kakaoUserInfo);
+        // 같은 클래스 안의 @Transactional 메서드를 직접 부르면 프록시를 거치지 않아 적용되지 않으므로 TransactionTemplate을 쓴다
+        return transactionTemplate.execute(status -> findOrCreateUserAndLogin(kakaoUserInfo));
     }
 
-    // 이 메소드는 socialLogin 트랜잭션에 참여하게 됩니다.
+    // socialLogin의 TransactionTemplate 안(쓰기 트랜잭션)에서 실행된다.
     private LoginResponse findOrCreateUserAndLogin(KakaoApiService.KakaoUserInfo kakaoUserInfo) {
         String providerId = kakaoUserInfo.getId();
 
@@ -184,14 +194,20 @@ public class UserService {
         }
     }
 
+    /**
+     * 회원 탈퇴. 사용자와 그 사용자가 만든 팀·선수·포메이션을 모두 삭제한다 (다시 가입하면 처음부터 시작).
+     * socialLogin과 같은 방식으로, 카카오 연결 끊기는 트랜잭션 밖에서 하고 DB 작업만 트랜잭션으로 묶는다.
+     * (같은 클래스의 @Transactional 메서드를 직접 부르면 적용되지 않으므로 TransactionTemplate을 쓴다)
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void withdraw(UUID userId, String password) {
-        String providerId = prepareWithdrawal(userId, password);
+        String providerId = transactionTemplate.execute(status -> prepareWithdrawal(userId, password));
 
         if (providerId != null) {
             kakaoApiService.unlinkUserWithAdminKey(providerId);
         }
 
-        completeWithdrawal(userId);
+        transactionTemplate.executeWithoutResult(status -> completeWithdrawal(userId));
     }
 
     @Transactional(readOnly = true)
@@ -214,8 +230,9 @@ public class UserService {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
-        user.markAsWithdrawn();
         refreshTokenRepository.deleteById(userId);
+        // 팀(owner_id)·포메이션(user_id)과 그 아래 선수·배치·심판 정보는 DB의 ON DELETE CASCADE로 함께 삭제된다
+        userRepository.delete(user);
     }
 
     public Users findById(UUID userId) {

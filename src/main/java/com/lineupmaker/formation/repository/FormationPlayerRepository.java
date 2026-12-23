@@ -2,6 +2,7 @@ package com.lineupmaker.formation.repository;
 
 import com.lineupmaker.formation.entity.FormationPlayer;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,8 +11,10 @@ import java.util.List;
 
 public interface FormationPlayerRepository extends JpaRepository<FormationPlayer, Long> {
 
-    // 특정 Formation ID에 속한 모든 배치 정보를 조회하는 메서드
-    List<FormationPlayer> findByFormationFormationId(Long formationId);
+    /** 포메이션의 배치를 조회 없이 DELETE 한 번으로 모두 지운다. */
+    @Modifying
+    @Query("DELETE FROM FormationPlayer fp WHERE fp.formation.formationId = :formationId")
+    int deleteByFormationId(@Param("formationId") Long formationId);
 
     /**
      * [Fetch Join 적용]
