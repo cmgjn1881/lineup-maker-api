@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 record ErrorResponse(int status, String message) {}
 
@@ -57,6 +58,20 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    /**
+     * 없는 경로 요청 (Spring Boot 3.2부터 NoResourceFoundException으로 들어온다).
+     * 브라우저의 /favicon.ico 자동 요청이나 봇의 경로 탐색이 대부분이라 서버 오류가 아니므로,
+     * 500 대신 404로 응답하고 스택 트레이스 없이 debug 로그만 남긴다.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(NoResourceFoundException ex) {
+        log.debug("Not Found: /{}", ex.getResourcePath());
+        ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), "요청한 경로를 찾을 수 없습니다.");
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
                 .body(response);
     }
 
