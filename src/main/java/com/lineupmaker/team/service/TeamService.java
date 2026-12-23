@@ -22,7 +22,23 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class TeamService {
 
-    private static final int MAX_TEAMS_PER_USER = 3;
+    // 2026-12: 3 → 2로 줄임. 이미 3개를 가진 사용자는 기존 팀을 그대로 쓰고, 새 팀 생성만 막힌다.
+    static final int MAX_TEAMS_PER_USER = 2;
+
+    /**
+     * 새 팀을 만들 수 있는지 확인한다. 제한은 생성할 때만 검사하므로 기존 팀의 조회·수정에는 영향이 없다.
+     * 제한이 줄기 전에 이미 더 많은 팀을 만든 사용자에게는 현재 개수를 함께 알려 준다.
+     */
+    static void checkTeamLimit(long currentTeamCount) {
+        if (currentTeamCount < MAX_TEAMS_PER_USER) {
+            return;
+        }
+        String message = "팀은 최대 " + MAX_TEAMS_PER_USER + "개까지 생성할 수 있습니다.";
+        if (currentTeamCount > MAX_TEAMS_PER_USER) {
+            message += " (현재 " + currentTeamCount + "개 보유 중)";
+        }
+        throw new IllegalStateException(message);
+    }
 
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
@@ -30,10 +46,7 @@ public class TeamService {
     @Transactional
     public Team createTeam(TeamCreateRequest request, UUID ownerId) {
 
-        long currentTeamCount = teamRepository.countByOwnerUserId(ownerId);
-        if (currentTeamCount >= MAX_TEAMS_PER_USER) {
-            throw new IllegalStateException("팀은 최대 " + MAX_TEAMS_PER_USER + "개까지 생성할 수 있습니다.");
-        }
+        checkTeamLimit(teamRepository.countByOwnerUserId(ownerId));
 
         Users owner = userRepository.findById(ownerId)
                 .orElseThrow(() -> new UsernameNotFoundException("팀 소유자를 찾을 수 없습니다."));

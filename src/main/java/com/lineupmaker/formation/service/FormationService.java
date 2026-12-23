@@ -34,7 +34,9 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class FormationService {
 
-    private static final int MAX_FORMATIONS_PER_TEAM = 32;
+    // 2026-12: 32 → 100으로 늘림 (매주 1경기 기준 약 2년 치).
+    // 팀 2개 × 100개 × 사용자 100명이 모두 채워도 약 200MB로 Supabase 무료 플랜(500MB) 안에 들어간다.
+    private static final int MAX_FORMATIONS_PER_TEAM = 100;
     // DB 컬럼 formation_quarter_referee.referee_name VARCHAR(50)과 같은 길이
     static final int MAX_REFEREE_NAME_LENGTH = 50;
 
