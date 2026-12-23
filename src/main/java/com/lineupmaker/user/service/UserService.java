@@ -195,9 +195,9 @@ public class UserService {
     }
 
     /**
-     * 회원 탈퇴. socialLogin과 같은 방식으로, 카카오 연결 끊기는 트랜잭션 밖에서 하고 DB 작업만 트랜잭션으로 묶는다.
-     * 예전에는 클래스의 readOnly 트랜잭션 안에서 completeWithdrawal을 직접 불러(프록시를 거치지 않아 @Transactional 무시)
-     * WITHDRAWN 상태가 DB에 저장되지 않았다. TransactionTemplate으로 쓰기 트랜잭션을 명시해 이를 막는다.
+     * 회원 탈퇴. 사용자와 그 사용자가 만든 팀·선수·포메이션을 모두 삭제한다 (다시 가입하면 처음부터 시작).
+     * socialLogin과 같은 방식으로, 카카오 연결 끊기는 트랜잭션 밖에서 하고 DB 작업만 트랜잭션으로 묶는다.
+     * (같은 클래스의 @Transactional 메서드를 직접 부르면 적용되지 않으므로 TransactionTemplate을 쓴다)
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void withdraw(UUID userId, String password) {
@@ -230,8 +230,9 @@ public class UserService {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
-        user.markAsWithdrawn();
         refreshTokenRepository.deleteById(userId);
+        // 팀(owner_id)·포메이션(user_id)과 그 아래 선수·배치·심판 정보는 DB의 ON DELETE CASCADE로 함께 삭제된다
+        userRepository.delete(user);
     }
 
     public Users findById(UUID userId) {
