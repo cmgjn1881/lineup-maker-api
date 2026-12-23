@@ -8,6 +8,10 @@ import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.service.FormationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +34,20 @@ public class FormationController {
 
     private final FormationService formationService;
 
-    @Operation(summary = "포메이션 생성", description = "새로운 포메이션을 생성합니다.")
+    @Operation(summary = "포메이션 생성", description = "새로운 포메이션을 생성합니다. 팀당 최대 100개까지 만들 수 있고, 쿼터별 심판 이름은 50자 이하입니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "생성 성공. 본문은 새 포메이션 ID입니다.",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
+            @ApiResponse(responseCode = "400", description = "생성 실패. "
+                    + "입력값 오류(심판 이름 50자 초과, 팀 소속이 아닌 선수)와 권한·존재 오류는 본문 없이 응답하고, "
+                    + "포메이션 개수 제한 초과만 메시지를 함께 보냅니다.",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "포메이션 100개 초과",
+                                    value = "{\"status\": 400, \"message\": \"포메이션은 팀당 최대 100개까지 생성할 수 있습니다.\"}"),
+                            @ExampleObject(name = "그 밖의 오류 (본문 없음)", value = "")
+                    }))
+    })
     @PostMapping
     public ResponseEntity<Long> createFormation(
             @RequestBody FormationCreateRequest request,
@@ -46,7 +62,7 @@ public class FormationController {
         }
     }
 
-    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다. 각 항목의 thumbnail에는 1쿼터 선수 좌표(0~1000)가 들어 있습니다.")
+    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다. 각 항목의 thumbnail에는 1쿼터 선수 좌표(0~1000)와 등번호·포지션이, filledQuarters에는 선수가 배치된 쿼터 수(0~4)가 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     public ResponseEntity<List<FormationListResponse>> getFormations(
@@ -58,10 +74,12 @@ public class FormationController {
         UUID ownerId = UUID.fromString(userDetails.getUsername());
         List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
         Map<Long, List<FormationThumbnailPoint>> thumbnails = formationService.getFirstQuarterThumbnails(formations);
+        Map<Long, Integer> filledQuarters = formationService.getFilledQuarterCounts(formations);
         List<FormationListResponse> responses = formations.stream()
                 .map(formation -> new FormationListResponse(
                         formation,
-                        thumbnails.getOrDefault(formation.getFormationId(), List.of())))
+                        thumbnails.getOrDefault(formation.getFormationId(), List.of()),
+                        filledQuarters.getOrDefault(formation.getFormationId(), 0)))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);
     }
@@ -82,8 +100,16 @@ public class FormationController {
         }
     }
 
-    @Operation(summary = "포메이션 수정", description = "기존 포메이션의 정보를 수정합니다.")
+    @Operation(summary = "포메이션 수정", description = "기존 포메이션의 정보를 수정합니다. 쿼터별 심판 이름은 50자 이하입니다. "
+            + "검증에 실패하면 기존 배치와 심판 정보는 그대로 유지됩니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "수정 성공. 본문은 포메이션 ID입니다.",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
+            @ApiResponse(responseCode = "400", description = "수정 실패 (본문 없음). "
+                    + "심판 이름 50자 초과, 팀 소속이 아닌 선수, 권한 없음, 존재하지 않는 포메이션",
+                    content = @Content)
+    })
     @PutMapping("/{formationId}")
     public ResponseEntity<Long> updateFormation(
             @Parameter(description = "수정할 포메이션의 ID") @PathVariable Long formationId,

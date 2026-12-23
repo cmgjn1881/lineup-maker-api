@@ -7,6 +7,10 @@ import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.team.service.TeamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,8 +32,19 @@ public class TeamController {
 
     private final TeamService teamService;
 
-    @Operation(summary = "팀 생성", description = "새로운 팀을 생성합니다.")
+    @Operation(summary = "팀 생성", description = "새로운 팀을 생성합니다. 사용자당 최대 2개까지 만들 수 있습니다. "
+            + "제한이 3개였을 때 이미 3개를 만든 사용자는 기존 팀을 그대로 쓰고, 새 팀 생성만 막힙니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "팀 생성 성공"),
+            @ApiResponse(responseCode = "400", description = "팀 개수 제한 초과",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "팀 2개 보유",
+                                    value = "{\"status\": 400, \"message\": \"팀은 최대 2개까지 생성할 수 있습니다.\"}"),
+                            @ExampleObject(name = "제한 변경 전 3개를 만든 사용자",
+                                    value = "{\"status\": 400, \"message\": \"팀은 최대 2개까지 생성할 수 있습니다. (현재 3개 보유 중)\"}")
+                    }))
+    })
     @PostMapping
     public ResponseEntity<TeamResponse> createTeam(
             @RequestBody TeamCreateRequest request,

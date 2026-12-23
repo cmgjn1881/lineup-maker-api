@@ -24,11 +24,23 @@ public interface FormationPlayerRepository extends JpaRepository<FormationPlayer
     List<FormationPlayer> findAllWithPlayerByFormationId(@Param("formationId") Long formationId);
 
     /**
-     * 목록 썸네일용: 여러 포메이션의 1쿼터 좌표를 한 번의 쿼리로 조회합니다.
+     * 목록 썸네일용: 여러 포메이션의 1쿼터 좌표와 선수 등번호·포지션을 한 번의 쿼리로 조회합니다.
      * 포메이션마다 따로 조회하는 N+1을 피하기 위해 IN 절을 사용합니다.
      * @param formationIds 조회할 포메이션 ID 목록 (비어 있으면 호출하지 않아야 합니다)
      */
-    @Query("SELECT fp.formation.formationId AS formationId, fp.coordX AS coordX, fp.coordY AS coordY " +
-            "FROM FormationPlayer fp WHERE fp.formation.formationId IN :formationIds AND fp.quarter = 1")
+    @Query("SELECT fp.formation.formationId AS formationId, fp.coordX AS coordX, fp.coordY AS coordY, " +
+            "p.backNumber AS backNumber, p.position AS position " +
+            "FROM FormationPlayer fp JOIN fp.player p " +
+            "WHERE fp.formation.formationId IN :formationIds AND fp.quarter = 1")
     List<FormationThumbnailRow> findFirstQuarterPointsByFormationIds(@Param("formationIds") Collection<Long> formationIds);
+
+    /**
+     * 목록의 "N/4쿼터 작성" 표시용: 포메이션별로 선수가 한 명 이상 배치된 쿼터 수를 한 번의 쿼리로 조회합니다.
+     * 배치가 하나도 없는 포메이션은 결과에 없습니다 (0으로 처리).
+     * @param formationIds 조회할 포메이션 ID 목록 (비어 있으면 호출하지 않아야 합니다)
+     */
+    @Query("SELECT fp.formation.formationId AS formationId, COUNT(DISTINCT fp.quarter) AS filledQuarters " +
+            "FROM FormationPlayer fp WHERE fp.formation.formationId IN :formationIds " +
+            "GROUP BY fp.formation.formationId")
+    List<FormationQuarterCountRow> countFilledQuartersByFormationIds(@Param("formationIds") Collection<Long> formationIds);
 }
