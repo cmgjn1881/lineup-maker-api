@@ -1,6 +1,7 @@
 package com.lineupmaker.user.jwt;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,7 +48,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String jwt = jwtTokenProvider.resolveToken(request);
 
         // 서명 검증은 한 번만 하고, 얻은 Claims를 아래에서 그대로 쓴다
-        Claims claims = StringUtils.hasText(jwt) ? jwtTokenProvider.validateAndGetClaims(jwt) : null;
+        Claims claims = null;
+        if (StringUtils.hasText(jwt)) {
+            try {
+                claims = jwtTokenProvider.validateAndGetClaims(jwt);
+            } catch (JwtException e) {
+                // 만료·서명 불일치·형식 오류. 인증 없이 다음 필터로 넘기면 보호된 API는 EntryPoint가 401로 응답한다.
+                // (예외를 밖으로 던지면 응답은 같지만 Tomcat이 ERROR와 스택 트레이스를 남기고 /error로 한 번 더 처리한다.
+                //  Access Token 만료는 앱이 주기적으로 겪는 정상 흐름이라 로그가 크게 쌓였다.)
+                // 로그는 JwtTokenProvider가 남긴다 (만료는 debug, 그 밖은 warn).
+            }
+        }
 
         if (claims != null) {
             if (redisTemplate.hasKey("blacklist:" + jwt)) {
