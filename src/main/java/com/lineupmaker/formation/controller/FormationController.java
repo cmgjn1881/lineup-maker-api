@@ -42,14 +42,21 @@ public class FormationController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "생성 성공. 본문은 새 포메이션 ID입니다.",
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
-            @ApiResponse(responseCode = "400", description = "생성 실패. "
-                    + "입력값 오류(심판 이름 50자 초과, 팀 소속이 아닌 선수)와 권한·존재 오류는 본문 없이 응답하고, "
-                    + "포메이션 개수 제한 초과만 메시지를 함께 보냅니다.",
+            @ApiResponse(responseCode = "400", description = "생성 실패. 이유를 message로 알려 줍니다. "
+                    + "이름 없음·길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 권한 없음, 개수 제한 초과",
                     content = @Content(mediaType = "application/json", examples = {
                             @ExampleObject(name = "포메이션 100개 초과",
                                     value = "{\"status\": 400, \"message\": \"포메이션은 팀당 최대 100개까지 생성할 수 있습니다.\"}"),
-                            @ExampleObject(name = "그 밖의 오류 (본문 없음)", value = "")
-                    }))
+                            @ExampleObject(name = "이름 없음",
+                                    value = "{\"status\": 400, \"message\": \"포메이션 이름을 입력해 주세요.\"}"),
+                            @ExampleObject(name = "같은 쿼터 중복 배치",
+                                    value = "{\"status\": 400, \"message\": \"같은 쿼터에 같은 선수를 두 번 배치할 수 없습니다: 1쿼터, 선수 ID 12\"}"),
+                            @ExampleObject(name = "팀 소속이 아닌 선수",
+                                    value = "{\"status\": 400, \"message\": \"선수가 해당 팀 소속이 아닙니다.\"}")
+                    })),
+            @ApiResponse(responseCode = "404", description = "없는 팀",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다.\"}")))
     })
     @PostMapping
     public ResponseEntity<Long> createFormation(
@@ -57,12 +64,8 @@ public class FormationController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
 
         UUID currentUserId = UUID.fromString(userDetails.getUsername());
-        try {
-            Formation formation = formationService.createFormation(request, currentUserId);
-            return ResponseEntity.status(HttpStatus.CREATED).body(formation.getFormationId());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+        Formation formation = formationService.createFormation(request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(formation.getFormationId());
     }
 
     @Operation(summary = "팀의 포메이션 목록 조회 (페이지 단위, 무한 스크롤)",
@@ -138,12 +141,7 @@ public class FormationController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
 
         UUID currentUserId = UUID.fromString(userDetails.getUsername());
-        try {
-            FormationResponse response = formationService.getFormationDetails(formationId, currentUserId);
-            return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+        return ResponseEntity.ok(formationService.getFormationDetails(formationId, currentUserId));
     }
 
     @Operation(summary = "포메이션 수정", description = "기존 포메이션의 정보를 수정합니다. 쿼터별 심판 이름은 50자 이하입니다. "
@@ -152,9 +150,14 @@ public class FormationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공. 본문은 포메이션 ID입니다.",
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
-            @ApiResponse(responseCode = "400", description = "수정 실패 (본문 없음). "
-                    + "심판 이름 50자 초과, 팀 소속이 아닌 선수, 권한 없음, 존재하지 않는 포메이션",
-                    content = @Content)
+            @ApiResponse(responseCode = "400", description = "수정 실패. 이유를 message로 알려 줍니다. "
+                    + "이름 길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 권한 없음, 존재하지 않는 포메이션",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "존재하지 않는 포메이션",
+                                    value = "{\"status\": 400, \"message\": \"존재하지 않는 포메이션 ID입니다.\"}"),
+                            @ExampleObject(name = "같은 쿼터 중복 배치",
+                                    value = "{\"status\": 400, \"message\": \"같은 쿼터에 같은 선수를 두 번 배치할 수 없습니다: 1쿼터, 선수 ID 12\"}")
+                    }))
     })
     @PutMapping("/{formationId}")
     public ResponseEntity<Long> updateFormation(
@@ -163,12 +166,8 @@ public class FormationController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
 
         UUID currentUserId = UUID.fromString(userDetails.getUsername());
-        try {
-            Formation formation = formationService.updateFormation(formationId, request, currentUserId);
-            return ResponseEntity.ok(formation.getFormationId());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+        Formation formation = formationService.updateFormation(formationId, request, currentUserId);
+        return ResponseEntity.ok(formation.getFormationId());
     }
 
     @Operation(summary = "포메이션 삭제 (하나 또는 여러 개)",
@@ -214,11 +213,7 @@ public class FormationController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
 
         UUID currentUserId = UUID.fromString(userDetails.getUsername());
-        try {
-            formationService.deleteFormation(formationId, currentUserId);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+        formationService.deleteFormation(formationId, currentUserId);
+        return ResponseEntity.noContent().build();
     }
 }

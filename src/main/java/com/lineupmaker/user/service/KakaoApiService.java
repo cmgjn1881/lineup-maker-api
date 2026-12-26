@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -60,7 +61,12 @@ public class KakaoApiService {
             // 타임아웃·연결 실패·카카오 5xx: 토큰 문제가 아니라 카카오 쪽 장애이므로 503으로 구분한다
             log.warn("Kakao API unavailable while getting user info: {}", e.getMessage());
             throw new ExternalApiUnavailableException(KAKAO_UNAVAILABLE_MESSAGE, e);
+        } catch (HttpClientErrorException e) {
+            // 카카오 4xx: 만료되거나 잘못된 카카오 토큰. 클라이언트 문제라 경고 한 줄로 남긴다
+            log.warn("Kakao rejected user info request: {}", e.getStatusCode());
+            throw new IllegalArgumentException("유효하지 않은 카카오 토큰입니다.");
         } catch (Exception e) {
+            // 그 밖의 예상하지 못한 실패(응답 형식 변경 등)는 원인을 찾을 수 있게 스택 트레이스를 남긴다
             log.error("Failed to get user info from Kakao.", e);
             throw new IllegalArgumentException("유효하지 않은 카카오 토큰입니다.");
         }

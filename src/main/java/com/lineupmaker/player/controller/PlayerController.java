@@ -66,12 +66,21 @@ public class PlayerController {
         return ResponseEntity.status(HttpStatus.CREATED).body(new PlayerResponse(newPlayer));
     }
 
-    @Operation(summary = "팀의 선수 목록 조회", description = "특정 팀에 속한 모든 선수 목록을 조회합니다.")
+    @Operation(summary = "팀의 선수 목록 조회", description = "특정 팀에 속한 모든 선수 목록을 조회합니다. 팀 주인만 조회할 수 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님", content = @Content(mediaType = "application/json",
+                    examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"접근이 거부되었습니다: 이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 팀", content = @Content(mediaType = "application/json",
+                    examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다: 999\"}")))
+    })
     @GetMapping
     public ResponseEntity<List<PlayerResponse>> getPlayers(
-            @Parameter(description = "선수 목록을 조회할 팀의 ID") @PathVariable Long teamId) {
-        List<Player> players = playerService.getPlayersByTeamId(teamId);
+            @Parameter(description = "선수 목록을 조회할 팀의 ID") @PathVariable Long teamId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
+        UUID ownerId = UUID.fromString(userDetails.getUsername());
+        List<Player> players = playerService.getPlayersByTeamId(teamId, ownerId);
         List<PlayerResponse> response = players.stream()
                 .map(PlayerResponse::new)
                 .collect(Collectors.toList());

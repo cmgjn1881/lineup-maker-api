@@ -187,6 +187,8 @@ public class UserService {
                 if (remainingTime > 0) {
                     String userId = tokenProvider.getSubject(accessTokenValue);
                     redisTemplate.opsForValue().set("blacklist:" + accessTokenValue, userId, remainingTime, TimeUnit.MILLISECONDS);
+                    // Refresh Token도 지워, 로그아웃한 뒤에는 새 토큰을 발급받을 수 없게 한다
+                    refreshTokenRepository.deleteById(UUID.fromString(userId));
                 }
             } catch (Exception e) {
                 // 토큰이 만료되었거나 유효하지 않은 경우 예외가 발생할 수 있습니다.

@@ -1,5 +1,6 @@
 package com.lineupmaker.team.service;
 
+import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.team.dto.TeamCreateRequest;
 import com.lineupmaker.team.dto.TeamUpdateRequest;
 import com.lineupmaker.team.entity.Team;
@@ -24,6 +25,8 @@ public class TeamService {
 
     // 2026-12: 3 → 2로 줄임. 이미 3개를 가진 사용자는 기존 팀을 그대로 쓰고, 새 팀 생성만 막힌다.
     static final int MAX_TEAMS_PER_USER = 2;
+    // DB 컬럼 team.name VARCHAR(100)과 같은 길이
+    static final int MAX_NAME_LENGTH = 100;
 
     /**
      * 새 팀을 만들 수 있는지 확인한다. 제한은 생성할 때만 검사하므로 기존 팀의 조회·수정에는 영향이 없다.
@@ -46,6 +49,7 @@ public class TeamService {
     @Transactional
     public Team createTeam(TeamCreateRequest request, UUID ownerId) {
 
+        TextInput.require(request.getName(), "팀 이름", MAX_NAME_LENGTH);
         checkTeamLimit(teamRepository.countByOwnerUserId(ownerId));
 
         Users owner = userRepository.findById(ownerId)
@@ -81,6 +85,7 @@ public class TeamService {
             throw new AccessDeniedException("팀을 수정할 권한이 없습니다. (소유자만 가능)");
         }
 
+        TextInput.require(request.newName(), "팀 이름", MAX_NAME_LENGTH);
         teamToUpdate.updateName(request.newName());
 
         return teamRepository.save(teamToUpdate);
