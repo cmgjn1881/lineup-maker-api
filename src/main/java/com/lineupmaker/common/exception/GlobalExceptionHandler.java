@@ -1,9 +1,13 @@
 package com.lineupmaker.common.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -77,6 +81,46 @@ public class GlobalExceptionHandler {
                 "요청 값의 형식이 올바르지 않습니다: " + ex.getName());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    /**
+     * 요청 본문(JSON)을 읽을 수 없을 때: 형식이 깨졌거나({"name": ,}), 값의 타입이 맞지 않거나("backNumber": "abc"),
+     * 본문이 필요한데 비어 있을 때. 클라이언트 입력 오류이므로 500 대신 400으로 응답한다.
+     * 파싱 오류 메시지에는 내부 클래스 이름이 들어 있어 응답에는 넣지 않고 로그에만 남긴다.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
+        log.warn("Unreadable Request Body: {}", ex.getMostSpecificCause().getMessage());
+        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "요청 본문의 형식이 올바르지 않습니다.");
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    /**
+     * 지원하지 않는 HTTP 메서드 (예: PATCH /api/formation/1). 봇이나 잘못된 요청이라 500 대신 405로 응답하고,
+     * 쓸 수 있는 메서드를 Allow 헤더로 알려 준다.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleHttpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException ex) {
+        log.warn("Method Not Allowed: {}", ex.getMethod());
+        ErrorResponse response = new ErrorResponse(HttpStatus.METHOD_NOT_ALLOWED.value(), "지원하지 않는 요청 방식입니다: " + ex.getMethod());
+        return ResponseEntity
+                .status(HttpStatus.METHOD_NOT_ALLOWED)
+                .allow(ex.getSupportedHttpMethods() != null
+                        ? ex.getSupportedHttpMethods().toArray(new HttpMethod[0]) : new HttpMethod[0])
+                .body(response);
+    }
+
+    /** 지원하지 않는 Content-Type (예: JSON API에 text/plain으로 보냄). 500 대신 415로 응답한다. */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException ex) {
+        log.warn("Unsupported Media Type: {}", ex.getContentType());
+        ErrorResponse response = new ErrorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
+                "지원하지 않는 Content-Type입니다. application/json으로 보내 주세요.");
+        return ResponseEntity
+                .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
                 .body(response);
     }
 
