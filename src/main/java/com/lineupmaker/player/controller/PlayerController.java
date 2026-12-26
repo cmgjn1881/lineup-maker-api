@@ -33,7 +33,9 @@ public class PlayerController {
 
     private final PlayerService playerService;
 
-    @Operation(summary = "팀에 선수 추가", description = "특정 팀에 새로운 선수를 추가합니다. 등번호는 1~99이며 팀 안에서 중복될 수 없습니다.")
+    @Operation(summary = "팀에 선수 추가", description = "특정 팀에 새로운 선수를 추가합니다. "
+            + "정규 선수는 등번호(1~99, 팀 안에서 중복 불가)가 필요하고 팀당 최대 30명입니다. "
+            + "용병은 `guest: true`로 보내고 등번호는 보내지 않으며, 정규 선수와 따로 팀당 최대 10명입니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "선수 추가 성공"),
@@ -46,7 +48,11 @@ public class PlayerController {
                             @ExampleObject(name = "등번호 중복",
                                     value = "{\"status\": 400, \"message\": \"이미 사용중인 등번호입니다.\"}"),
                             @ExampleObject(name = "선수 수 제한",
-                                    value = "{\"status\": 400, \"message\": \"선수는 팀당 최대 30명까지 생성할 수 있습니다.\"}")
+                                    value = "{\"status\": 400, \"message\": \"선수는 팀당 최대 30명까지 생성할 수 있습니다.\"}"),
+                            @ExampleObject(name = "용병 수 제한",
+                                    value = "{\"status\": 400, \"message\": \"용병은 팀당 최대 10명까지 추가할 수 있습니다.\"}"),
+                            @ExampleObject(name = "용병에 등번호",
+                                    value = "{\"status\": 400, \"message\": \"용병은 등번호를 입력할 수 없습니다.\"}")
                     }))
     })
     @PostMapping
@@ -73,7 +79,7 @@ public class PlayerController {
     }
 
     @Operation(summary = "선수 정보 수정", description = "특정 선수의 정보를 수정합니다. 보내지 않은 값(null)은 기존 값을 유지합니다. "
-            + "등번호를 바꿀 때는 1~99이며 팀 안에서 중복될 수 없습니다.")
+            + "등번호를 바꿀 때는 1~99이며 팀 안에서 중복될 수 없습니다. 용병은 이름과 포지션만 수정할 수 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),

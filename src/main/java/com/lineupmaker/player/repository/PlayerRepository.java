@@ -18,7 +18,8 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
 
     Optional<Player> findByTeamAndBackNumber(Team team, int backNumber);
 
-    long countByTeamTeamId(Long teamId);
+    /** 팀의 정규 선수(guest=false) 또는 용병(guest=true) 수. 인원 제한을 따로 센다. */
+    long countByTeamTeamIdAndGuest(Long teamId, boolean guest);
 
     @Query("SELECT p FROM Player p JOIN FETCH p.team WHERE p.playerId = :playerId")
     Optional<Player> findByIdWithTeam(@Param("playerId") Long playerId);

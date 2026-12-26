@@ -31,18 +31,23 @@ public class Player {
     @Column(nullable = false, length = 20) // 포지션 정보 (e.g., "FW", "MF")
     private String position;
 
-    @Column(name = "back_number", nullable = false)
-    private Integer backNumber; // 등번호
+    @Column(name = "back_number")
+    private Integer backNumber; // 등번호 (용병은 null)
+
+    /** 용병(게스트 선수) 여부. 용병은 등번호가 없고 정규 선수와 따로 인원을 센다. */
+    @Column(name = "is_guest", nullable = false)
+    private boolean guest;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     @Builder
-    public Player(Team team, String name, String position, Integer backNumber) {
+    public Player(Team team, String name, String position, Integer backNumber, boolean guest) {
         this.team = team;
         this.name = name;
         this.position = position;
         this.backNumber = backNumber;
+        this.guest = guest;
         this.createdAt = LocalDateTime.now();
     }
 

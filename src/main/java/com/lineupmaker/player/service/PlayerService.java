@@ -22,6 +22,9 @@ import java.util.UUID;
 public class PlayerService {
 
     private static final int MAX_PLAYERS_PER_TEAM = 30;
+    // 용병은 정규 선수와 따로 센다
+    static final int MAX_GUESTS_PER_TEAM = 10;
+    static final String GUEST_BACK_NUMBER_MESSAGE = "용병은 등번호를 입력할 수 없습니다.";
     // DB 제약조건 player_back_number_check와 같은 범위
     static final int MIN_BACK_NUMBER = 1;
     static final int MAX_BACK_NUMBER = 99;
@@ -53,9 +56,20 @@ public class PlayerService {
             throw new IllegalArgumentException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
+        boolean guest = Boolean.TRUE.equals(request.getGuest());
+        if (guest) {
+            validateGuestCapacity(teamId, request);
+            return playerRepository.save(Player.builder()
+                    .team(team)
+                    .name(request.getName())
+                    .position(request.getPosition())
+                    .guest(true)
+                    .build());
+        }
+
         validateBackNumber(request.getBackNumber());
 
-        long currentPlayerCount = playerRepository.countByTeamTeamId(teamId);
+        long currentPlayerCount = playerRepository.countByTeamTeamIdAndGuest(teamId, false);
         if (currentPlayerCount >= MAX_PLAYERS_PER_TEAM) {
             throw new IllegalStateException("선수는 팀당 최대 " + MAX_PLAYERS_PER_TEAM + "명까지 생성할 수 있습니다.");
         }
@@ -75,6 +89,17 @@ public class PlayerService {
         return playerRepository.save(newPlayer);
     }
 
+    /** 용병 추가 조건: 등번호 없이, 팀당 최대 10명. */
+    private void validateGuestCapacity(Long teamId, PlayerCreateRequest request) {
+        if (request.getBackNumber() != null) {
+            throw new IllegalArgumentException(GUEST_BACK_NUMBER_MESSAGE);
+        }
+        long currentGuestCount = playerRepository.countByTeamTeamIdAndGuest(teamId, true);
+        if (currentGuestCount >= MAX_GUESTS_PER_TEAM) {
+            throw new IllegalStateException("용병은 팀당 최대 " + MAX_GUESTS_PER_TEAM + "명까지 추가할 수 있습니다.");
+        }
+    }
+
     @Transactional
     public Player updatePlayer(Long playerId, PlayerUpdateRequest request, UUID ownerId) {
 
@@ -83,6 +108,15 @@ public class PlayerService {
 
         if (!player.getTeam().getOwner().getUserId().equals(ownerId)) {
             throw new IllegalArgumentException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
+        }
+
+        // 용병은 이름·포지션만 수정한다 (정규 선수로 바꾸는 기능은 아직 없다)
+        if (player.isGuest()) {
+            if (request.getBackNumber() != null) {
+                throw new IllegalArgumentException(GUEST_BACK_NUMBER_MESSAGE);
+            }
+            player.updateDetails(request.getName(), request.getPosition(), null);
+            return player;
         }
 
         // 등번호를 보내지 않았거나(부분 수정) 그대로면 중복 검사 없이 나머지만 수정한다
