@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.controller;
 
+import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationListResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
@@ -125,7 +126,42 @@ public class FormationController {
         }
     }
 
-    @Operation(summary = "포메이션 삭제", description = "특정 포메이션을 삭제합니다.")
+    @Operation(summary = "포메이션 삭제 (하나 또는 여러 개)",
+            description = "포메이션을 한 번에 최대 " + DeleteIds.MAX_SIZE + "개까지 삭제합니다. "
+                    + "ID가 하나여도 이 API를 씁니다. 예: `?ids=5` 또는 `?ids=5,7,9` (`?ids=5&ids=7`도 가능). "
+                    + "하나라도 없거나 내 팀의 포메이션이 아니면 아무것도 삭제하지 않고 400으로 응답합니다. "
+                    + "배치와 심판 정보도 함께 삭제됩니다.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "삭제 성공"),
+            @ApiResponse(responseCode = "400", description = "삭제 실패. 아무것도 삭제되지 않았습니다.",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "없거나 권한 없는 ID 포함",
+                                    value = "{\"status\": 400, \"message\": \"존재하지 않거나 삭제할 권한이 없는 포메이션이 있습니다: [7]\"}"),
+                            @ExampleObject(name = "ID 없음",
+                                    value = "{\"status\": 400, \"message\": \"삭제할 ID를 하나 이상 보내 주세요.\"}"),
+                            @ExampleObject(name = "개수 초과",
+                                    value = "{\"status\": 400, \"message\": \"한 번에 최대 100개까지 삭제할 수 있습니다.\"}")
+                    }))
+    })
+    @DeleteMapping
+    public ResponseEntity<Void> deleteFormations(
+            @Parameter(description = "삭제할 포메이션 ID 목록", example = "5,7,9") @RequestParam(required = false) List<Long> ids,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
+
+        UUID currentUserId = UUID.fromString(userDetails.getUsername());
+        formationService.deleteFormations(ids, currentUserId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 구버전 앱 호환용. 새 코드는 {@code DELETE /api/formation?ids=} 를 쓴다.
+     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
+     */
+    @Deprecated
+    @Operation(summary = "포메이션 단건 삭제 (사용 중단 예정)",
+            description = "구버전 앱 호환용입니다. 새 코드는 `DELETE /api/formation?ids=` 를 사용하세요.",
+            deprecated = true)
     @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/{formationId}")
     public ResponseEntity<Void> deleteFormation(

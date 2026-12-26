@@ -1,5 +1,7 @@
 package com.lineupmaker.player.service;
 
+import com.lineupmaker.common.request.DeleteIds;
+import com.lineupmaker.formation.repository.FormationPlayerRepository;
 import com.lineupmaker.player.dto.PlayerCreateRequest;
 import com.lineupmaker.player.dto.PlayerUpdateRequest;
 import com.lineupmaker.player.entity.Player;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -38,6 +41,7 @@ public class PlayerService {
 
     private final PlayerRepository playerRepository;
     private final TeamRepository teamRepository;
+    private final FormationPlayerRepository placementRepository;
 
     @Transactional
     public Player createPlayer(Long teamId, PlayerCreateRequest request, UUID ownerId) {
@@ -100,17 +104,29 @@ public class PlayerService {
         return player;
     }
 
+    /** 단건 삭제 (구버전 앱 호환용). 일괄 삭제와 같은 규칙으로 처리한다. */
     @Transactional
-    public void deletePlayer(Long playerId, UUID ownerId) {
+    public void deletePlayer(Long teamId, Long playerId, UUID ownerId) {
+        deletePlayers(teamId, List.of(playerId), ownerId);
+    }
 
-        Player player = playerRepository.findByIdWithTeam(playerId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 선수 ID입니다: " + playerId));
+    /**
+     * 팀의 선수를 하나 또는 여러 명 삭제한다.
+     * 하나라도 없거나, 이 팀 소속이 아니거나, 팀 주인이 아니면 아무것도 지우지 않고 예외를 던진다.
+     * 포메이션에 배치된 기록도 같은 트랜잭션에서 DELETE 한 번으로 함께 지운다.
+     */
+    @Transactional
+    public void deletePlayers(Long teamId, List<Long> playerIds, UUID ownerId) {
+        Set<Long> ids = DeleteIds.normalize(playerIds);
 
-        if (!player.getTeam().getOwner().getUserId().equals(ownerId)) {
-            throw new IllegalArgumentException("이 선수를 삭제할 권한이 없습니다. (팀 소유자만 가능)");
+        List<Long> ownedIds = playerRepository.findIdsInTeamOwnedBy(ids, teamId, ownerId);
+        if (ownedIds.size() != ids.size()) {
+            throw new IllegalArgumentException("존재하지 않거나 삭제할 권한이 없는 선수가 있습니다: "
+                    + DeleteIds.missing(ids, ownedIds));
         }
 
-        playerRepository.delete(player);
+        placementRepository.deleteByPlayerIds(ids);
+        playerRepository.deleteAllByIdInBatch(ids);
     }
 
     public List<Player> getPlayersByTeamId(Long teamId) {
