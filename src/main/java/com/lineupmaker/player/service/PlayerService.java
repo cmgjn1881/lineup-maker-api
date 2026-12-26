@@ -9,6 +9,7 @@ import com.lineupmaker.player.repository.PlayerRepository;
 import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.team.repository.TeamRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -163,7 +164,16 @@ public class PlayerService {
         playerRepository.deleteAllByIdInBatch(ids);
     }
 
-    public List<Player> getPlayersByTeamId(Long teamId) {
+    /**
+     * 팀의 선수 목록. 팀 주인만 조회할 수 있다.
+     * 없는 팀은 404(IllegalArgumentException), 남의 팀은 403(AccessDeniedException)으로 응답한다.
+     */
+    public List<Player> getPlayersByTeamId(Long teamId, UUID ownerId) {
+        Team team = teamRepository.findByIdWithUser(teamId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
+        if (!team.getOwner().getUserId().equals(ownerId)) {
+            throw new AccessDeniedException("이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)");
+        }
         return playerRepository.findByTeamTeamIdWithTeam(teamId);
     }
 }
