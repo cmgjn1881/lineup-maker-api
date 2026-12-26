@@ -2,12 +2,13 @@ package com.lineupmaker.formation.repository;
 
 import com.lineupmaker.formation.entity.Formation;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,8 +18,12 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
 
     List<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Sort sort);
 
-    /** 페이지 단위 목록 (무한 스크롤). Slice라 전체 개수(count) 쿼리 없이 다음 페이지 여부만 확인한다. */
-    Slice<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Pageable pageable);
+    /**
+     * 페이지 단위 목록 (무한 스크롤). 전체 개수(totalCount)를 함께 알려 주려고 Page로 조회한다.
+     * count 쿼리가 한 번 더 나가지만 formation(user_id, team_id) 인덱스를 타고, 팀당 최대 100개라 부담이 작다.
+     * (첫 페이지에 전부 들어오거나 마지막 페이지처럼 개수를 알 수 있으면 Spring Data가 count 쿼리를 생략한다.)
+     */
+    Page<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Pageable pageable);
 
     long countByTeamTeamId(Long teamId);
 
@@ -33,4 +38,13 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
     /** 일괄 삭제 권한 확인용: 요청한 ID 중 이 사용자가 소유한 팀의 포메이션 ID만 돌려준다. */
     @Query("SELECT f.formationId FROM Formation f WHERE f.formationId IN :ids AND f.team.owner.userId = :ownerId")
     List<Long> findIdsOwnedBy(@Param("ids") Collection<Long> ids, @Param("ownerId") UUID ownerId);
+
+    /**
+     * 다가오는 경기: 이 사용자가 가진 모든 팀의 포메이션 중 경기 일시가 from 이후인 것을 가까운 순으로.
+     * 응답에 팀 이름을 넣으므로 팀을 함께 가져온다. Pageable로 1건만 가져온다.
+     */
+    @Query("SELECT f FROM Formation f JOIN FETCH f.team t "
+            + "WHERE t.owner.userId = :ownerId AND f.matchAt >= :from "
+            + "ORDER BY f.matchAt ASC, f.formationId ASC")
+    List<Formation> findUpcoming(@Param("ownerId") UUID ownerId, @Param("from") Instant from, Pageable pageable);
 }

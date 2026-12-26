@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Page;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -64,7 +64,7 @@ class FormationPageTest {
     @Test
     void pagesThroughAllFormationsWithoutDuplicatesInUpdatedAtOrder() {
         List<Formation> all = new ArrayList<>();
-        Slice<Formation> slice;
+        Page<Formation> slice;
         int page = 0;
         do {
             slice = formationService.getFormationPage(userId, teamId, null, page++, 10);
@@ -80,11 +80,11 @@ class FormationPageTest {
 
     @Test
     void lastPageHasNoNext() {
-        Slice<Formation> last = formationService.getFormationPage(userId, teamId, null, 2, 10);
+        Page<Formation> last = formationService.getFormationPage(userId, teamId, null, 2, 10);
         assertThat(last.getContent()).hasSize(5);
         assertThat(last.hasNext()).isFalse();
 
-        Slice<Formation> beyond = formationService.getFormationPage(userId, teamId, null, 3, 10);
+        Page<Formation> beyond = formationService.getFormationPage(userId, teamId, null, 3, 10);
         assertThat(beyond.getContent()).isEmpty();
         assertThat(beyond.hasNext()).isFalse();
     }
@@ -100,18 +100,26 @@ class FormationPageTest {
         em.flush();
         em.clear();
 
-        Slice<Formation> first = formationService.getFormationPage(userId, teamId, "updatedAt", 0, 10);
+        Page<Formation> first = formationService.getFormationPage(userId, teamId, "updatedAt", 0, 10);
         assertThat(first.getContent().get(0).getFormationId()).isEqualTo(oldest);
         assertThat(first.getContent().get(0).getName()).isEqualTo("수정됨");
 
         // 생성순 정렬에서는 그대로 맨 마지막이다
-        Slice<Formation> byCreated = formationService.getFormationPage(userId, teamId, "createdAt", 2, 10);
+        Page<Formation> byCreated = formationService.getFormationPage(userId, teamId, "createdAt", 2, 10);
         assertThat(byCreated.getContent().get(byCreated.getContent().size() - 1).getFormationId()).isEqualTo(oldest);
     }
 
     @Test
+    void totalCountIsSameOnEveryPage() {
+        for (int page = 0; page <= 3; page++) { // 3페이지는 빈 페이지
+            assertThat(formationService.getFormationPage(userId, teamId, null, page, 10).getTotalElements())
+                    .as("page %d", page).isEqualTo(25); // 남의 팀 포메이션은 세지 않는다
+        }
+    }
+
+    @Test
     void sortsByName() {
-        Slice<Formation> first = formationService.getFormationPage(userId, teamId, "name", 0, 3);
+        Page<Formation> first = formationService.getFormationPage(userId, teamId, "name", 0, 3);
         assertThat(first.getContent()).extracting(Formation::getName).containsExactly("F01", "F02", "F03");
     }
 

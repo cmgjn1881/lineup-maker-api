@@ -6,6 +6,7 @@ import com.lineupmaker.formation.dto.FormationListResponse;
 import com.lineupmaker.formation.dto.FormationPageResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
 import com.lineupmaker.formation.dto.FormationThumbnailPoint;
+import com.lineupmaker.formation.dto.FormationUpcomingResponse;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.service.FormationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,7 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -70,7 +71,7 @@ public class FormationController {
 
     @Operation(summary = "팀의 포메이션 목록 조회 (페이지 단위, 무한 스크롤)",
             description = "팀의 포메이션을 페이지 단위로 조회합니다. `page`는 0부터 시작하고, `size`는 기본 10·최대 50입니다. "
-                    + "`hasNext`가 false가 될 때까지 page를 1씩 늘려 요청합니다. "
+                    + "`hasNext`가 false가 될 때까지 page를 1씩 늘려 요청합니다. `totalCount`는 팀의 전체 포메이션 수입니다. "
                     + "정렬은 `sort=updatedAt`(기본, 최근 수정순), `createdAt`(최근 생성순), `name`(이름순)입니다. "
                     + "포메이션을 수정·삭제하면 순서가 바뀌므로 첫 페이지부터 다시 불러오세요. "
                     + "각 항목은 기존 목록 API와 같은 형태입니다(thumbnail, filledQuarters, 경기 일정 포함).")
@@ -94,9 +95,36 @@ public class FormationController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
 
         UUID ownerId = UUID.fromString(userDetails.getUsername());
-        Slice<Formation> slice = formationService.getFormationPage(ownerId, teamId, sort, page, size);
+        Page<Formation> result = formationService.getFormationPage(ownerId, teamId, sort, page, size);
         return ResponseEntity.ok(new FormationPageResponse(
-                toListResponses(slice.getContent()), page, size, slice.hasNext()));
+                toListResponses(result.getContent()), page, size, result.hasNext(), result.getTotalElements()));
+    }
+
+    @Operation(summary = "다가오는 경기 조회 (홈 화면)",
+            description = "로그인한 사용자의 모든 팀에서 가장 가까운 경기 하나를 조회합니다. "
+                    + "경기 일시(`matchAt`)가 **현재 시각 1시간 후 이후**인 포메이션 중 가장 빠른 것입니다. "
+                    + "그래서 1시간 안에 시작하는 경기와 진행 중인 경기는 나오지 않고 그다음 경기가 나옵니다. "
+                    + "응답은 목록 항목과 같은 형태(thumbnail, filledQuarters 포함)에 `teamId`, `teamName`을 더한 것입니다. "
+                    + "해당하는 경기가 없으면 본문 없이 204로 응답합니다.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "다가오는 경기가 있음"),
+            @ApiResponse(responseCode = "204", description = "다가오는 경기가 없음 (본문 없음)", content = @Content)
+    })
+    @GetMapping("/upcoming")
+    public ResponseEntity<FormationUpcomingResponse> getUpcomingFormation(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
+
+        UUID ownerId = UUID.fromString(userDetails.getUsername());
+        return formationService.getUpcomingFormation(ownerId)
+                .map(formation -> {
+                    List<Formation> one = List.of(formation);
+                    return ResponseEntity.ok(new FormationUpcomingResponse(
+                            formation,
+                            formationService.getFirstQuarterThumbnails(one).getOrDefault(formation.getFormationId(), List.of()),
+                            formationService.getFilledQuarterCounts(one).getOrDefault(formation.getFormationId(), 0)));
+                })
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**
