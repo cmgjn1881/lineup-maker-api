@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 포메이션 목록 한 페이지 (무한 스크롤용).
- * 전체 개수는 세지 않고, 다음 페이지가 있는지(hasNext)만 알려 준다.
+ * 다음 페이지가 있는지(hasNext)와 팀의 전체 포메이션 수(totalCount)를 함께 알려 준다.
  * Spring의 Page/Slice를 그대로 응답하지 않는 이유: 버전에 따라 JSON 모양이 바뀔 수 있어서 형태를 고정한다.
  */
 @Getter
@@ -26,10 +26,14 @@ public class FormationPageResponse {
     @Schema(description = "다음 페이지가 있으면 true. false면 더 불러오지 않습니다.", example = "true")
     private final boolean hasNext;
 
-    public FormationPageResponse(List<FormationListResponse> content, int page, int size, boolean hasNext) {
+    @Schema(description = "이 팀의 전체 포메이션 수. 어느 페이지를 요청해도 같은 값입니다.", example = "23")
+    private final long totalCount;
+
+    public FormationPageResponse(List<FormationListResponse> content, int page, int size, boolean hasNext, long totalCount) {
         this.content = content;
         this.page = page;
         this.size = size;
         this.hasNext = hasNext;
+        this.totalCount = totalCount;
     }
 }

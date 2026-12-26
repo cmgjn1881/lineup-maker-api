@@ -2,7 +2,7 @@ package com.lineupmaker.formation.repository;
 
 import com.lineupmaker.formation.entity.Formation;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -17,8 +17,12 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
 
     List<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Sort sort);
 
-    /** 페이지 단위 목록 (무한 스크롤). Slice라 전체 개수(count) 쿼리 없이 다음 페이지 여부만 확인한다. */
-    Slice<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Pageable pageable);
+    /**
+     * 페이지 단위 목록 (무한 스크롤). 전체 개수(totalCount)를 함께 알려 주려고 Page로 조회한다.
+     * count 쿼리가 한 번 더 나가지만 formation(user_id, team_id) 인덱스를 타고, 팀당 최대 100개라 부담이 작다.
+     * (첫 페이지에 전부 들어오거나 마지막 페이지처럼 개수를 알 수 있으면 Spring Data가 count 쿼리를 생략한다.)
+     */
+    Page<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Pageable pageable);
 
     long countByTeamTeamId(Long teamId);
 
