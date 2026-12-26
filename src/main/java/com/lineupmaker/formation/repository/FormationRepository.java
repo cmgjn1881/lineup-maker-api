@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -37,4 +38,13 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
     /** 일괄 삭제 권한 확인용: 요청한 ID 중 이 사용자가 소유한 팀의 포메이션 ID만 돌려준다. */
     @Query("SELECT f.formationId FROM Formation f WHERE f.formationId IN :ids AND f.team.owner.userId = :ownerId")
     List<Long> findIdsOwnedBy(@Param("ids") Collection<Long> ids, @Param("ownerId") UUID ownerId);
+
+    /**
+     * 다가오는 경기: 이 사용자가 가진 모든 팀의 포메이션 중 경기 일시가 from 이후인 것을 가까운 순으로.
+     * 응답에 팀 이름을 넣으므로 팀을 함께 가져온다. Pageable로 1건만 가져온다.
+     */
+    @Query("SELECT f FROM Formation f JOIN FETCH f.team t "
+            + "WHERE t.owner.userId = :ownerId AND f.matchAt >= :from "
+            + "ORDER BY f.matchAt ASC, f.formationId ASC")
+    List<Formation> findUpcoming(@Param("ownerId") UUID ownerId, @Param("from") Instant from, Pageable pageable);
 }

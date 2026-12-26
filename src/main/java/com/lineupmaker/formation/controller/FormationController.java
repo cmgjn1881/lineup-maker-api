@@ -6,6 +6,7 @@ import com.lineupmaker.formation.dto.FormationListResponse;
 import com.lineupmaker.formation.dto.FormationPageResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
 import com.lineupmaker.formation.dto.FormationThumbnailPoint;
+import com.lineupmaker.formation.dto.FormationUpcomingResponse;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.service.FormationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -97,6 +98,33 @@ public class FormationController {
         Page<Formation> result = formationService.getFormationPage(ownerId, teamId, sort, page, size);
         return ResponseEntity.ok(new FormationPageResponse(
                 toListResponses(result.getContent()), page, size, result.hasNext(), result.getTotalElements()));
+    }
+
+    @Operation(summary = "다가오는 경기 조회 (홈 화면)",
+            description = "로그인한 사용자의 모든 팀에서 가장 가까운 경기 하나를 조회합니다. "
+                    + "경기 일시(`matchAt`)가 **현재 시각 1시간 후 이후**인 포메이션 중 가장 빠른 것입니다. "
+                    + "그래서 1시간 안에 시작하는 경기와 진행 중인 경기는 나오지 않고 그다음 경기가 나옵니다. "
+                    + "응답은 목록 항목과 같은 형태(thumbnail, filledQuarters 포함)에 `teamId`, `teamName`을 더한 것입니다. "
+                    + "해당하는 경기가 없으면 본문 없이 204로 응답합니다.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "다가오는 경기가 있음"),
+            @ApiResponse(responseCode = "204", description = "다가오는 경기가 없음 (본문 없음)", content = @Content)
+    })
+    @GetMapping("/upcoming")
+    public ResponseEntity<FormationUpcomingResponse> getUpcomingFormation(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
+
+        UUID ownerId = UUID.fromString(userDetails.getUsername());
+        return formationService.getUpcomingFormation(ownerId)
+                .map(formation -> {
+                    List<Formation> one = List.of(formation);
+                    return ResponseEntity.ok(new FormationUpcomingResponse(
+                            formation,
+                            formationService.getFirstQuarterThumbnails(one).getOrDefault(formation.getFormationId(), List.of()),
+                            formationService.getFilledQuarterCounts(one).getOrDefault(formation.getFormationId(), 0)));
+                })
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**
