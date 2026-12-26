@@ -1,6 +1,7 @@
 package com.lineupmaker.formation.service;
 
 import com.lineupmaker.common.request.DeleteIds;
+import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationPlayerResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
@@ -47,6 +48,19 @@ public class FormationService {
     private static final int MAX_FORMATIONS_PER_TEAM = 100;
     // DB 컬럼 formation_quarter_referee.referee_name VARCHAR(50)과 같은 길이
     static final int MAX_REFEREE_NAME_LENGTH = 50;
+    // DB 컬럼 formation.name, match_place, opponent VARCHAR(100)과 같은 길이
+    static final int MAX_TEXT_LENGTH = 100;
+
+    /** 포메이션 이름·경기 장소·상대 팀 길이 검사. 생성 시에는 이름이 반드시 있어야 한다. */
+    static void validateTexts(FormationCreateRequest request, boolean creating) {
+        if (creating) {
+            TextInput.require(request.getName(), "포메이션 이름", MAX_TEXT_LENGTH);
+        } else {
+            TextInput.requireIfPresent(request.getName(), "포메이션 이름", MAX_TEXT_LENGTH);
+        }
+        TextInput.checkLength(request.getMatchPlace(), "경기 장소", MAX_TEXT_LENGTH);
+        TextInput.checkLength(request.getOpponent(), "상대 팀", MAX_TEXT_LENGTH);
+    }
 
     /**
      * 심판 이름이 DB 컬럼 길이(50자)를 넘지 않는지 확인한다. 넘으면 DB 오류(500) 대신 400으로 응답하도록 미리 막는다.
@@ -74,6 +88,7 @@ public class FormationService {
 
     @Transactional
     public Formation createFormation(FormationCreateRequest request, UUID currentUserId) {
+        validateTexts(request, true);
         validateReferees(request.getReferees());
 
         Users user = userRepository.findById(currentUserId)
@@ -133,6 +148,7 @@ public class FormationService {
     @Transactional
     public Formation updateFormation(Long formationId, FormationCreateRequest request, UUID currentUserId) {
         // 기존 배치·심판 정보를 지우기 전에 검사한다
+        validateTexts(request, false);
         validateReferees(request.getReferees());
         Formation existingFormation = formationRepository.findByIdWithUserAndTeam(formationId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다."));
@@ -276,9 +292,18 @@ public class FormationService {
         }
 
         Set<Long> playerIds = new HashSet<>();
+        // 같은 쿼터에 같은 선수를 두 번 넣으면 DB 유니크 제약(formation_id, player_id, quarter)에 걸려 500이 나므로 먼저 막는다
+        Set<String> playerQuarters = new HashSet<>();
         for (PlayerPlacementDto dto : placementDtos) {
             if (dto.getPlayerId() == null) {
-                throw new IllegalArgumentException("선수 ID를 찾을 수 없습니다: null");
+                throw new IllegalArgumentException("선수 ID가 없는 배치가 있습니다.");
+            }
+            if (dto.getQuarter() == null || dto.getCoordX() == null || dto.getCoordY() == null) {
+                throw new IllegalArgumentException("배치에는 쿼터와 좌표(coordX, coordY)가 모두 있어야 합니다.");
+            }
+            if (!playerQuarters.add(dto.getPlayerId() + ":" + dto.getQuarter())) {
+                throw new IllegalArgumentException(
+                        "같은 쿼터에 같은 선수를 두 번 배치할 수 없습니다: " + dto.getQuarter() + "쿼터, 선수 ID " + dto.getPlayerId());
             }
             playerIds.add(dto.getPlayerId());
         }
@@ -289,7 +314,7 @@ public class FormationService {
         for (PlayerPlacementDto dto : placementDtos) {
             Player player = playersById.get(dto.getPlayerId());
             if (player == null) {
-                throw new IllegalArgumentException("선수 ID를 찾을 수 없습니다: " + dto.getPlayerId());
+                throw new IllegalArgumentException("존재하지 않는 선수 ID입니다: " + dto.getPlayerId());
             }
             if (!player.getTeam().getTeamId().equals(teamId)) {
                 throw new IllegalArgumentException("선수가 해당 팀 소속이 아닙니다.");

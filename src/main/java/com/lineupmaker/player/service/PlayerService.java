@@ -1,6 +1,7 @@
 package com.lineupmaker.player.service;
 
 import com.lineupmaker.common.request.DeleteIds;
+import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.formation.repository.FormationPlayerRepository;
 import com.lineupmaker.player.dto.PlayerCreateRequest;
 import com.lineupmaker.player.dto.PlayerUpdateRequest;
@@ -25,6 +26,9 @@ public class PlayerService {
     private static final int MAX_PLAYERS_PER_TEAM = 30;
     // 용병은 정규 선수와 따로 센다
     static final int MAX_GUESTS_PER_TEAM = 10;
+    // DB 컬럼 player.name VARCHAR(50), player.position VARCHAR(20)과 같은 길이
+    static final int MAX_NAME_LENGTH = 50;
+    static final int MAX_POSITION_LENGTH = 20;
     static final String GUEST_BACK_NUMBER_MESSAGE = "용병은 등번호를 입력할 수 없습니다.";
     // DB 제약조건 player_back_number_check와 같은 범위
     static final int MIN_BACK_NUMBER = 1;
@@ -56,6 +60,9 @@ public class PlayerService {
         if (!team.getOwner().getUserId().equals(ownerId)) {
             throw new IllegalArgumentException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         }
+
+        TextInput.require(request.getName(), "선수 이름", MAX_NAME_LENGTH);
+        TextInput.require(request.getPosition(), "포지션", MAX_POSITION_LENGTH);
 
         boolean guest = Boolean.TRUE.equals(request.getGuest());
         if (guest) {
@@ -110,6 +117,9 @@ public class PlayerService {
         if (!player.getTeam().getOwner().getUserId().equals(ownerId)) {
             throw new IllegalArgumentException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
         }
+
+        TextInput.requireIfPresent(request.getName(), "선수 이름", MAX_NAME_LENGTH);
+        TextInput.requireIfPresent(request.getPosition(), "포지션", MAX_POSITION_LENGTH);
 
         // 용병은 이름·포지션만 수정한다 (정규 선수로 바꾸는 기능은 아직 없다)
         if (player.isGuest()) {
