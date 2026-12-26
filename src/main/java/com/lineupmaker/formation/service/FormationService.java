@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.service;
 
+import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationPlayerResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
@@ -203,17 +204,31 @@ public class FormationService {
                         row -> row.getFilledQuarters().intValue()));
     }
 
+    /** 단건 삭제 (구버전 앱 호환용). 일괄 삭제와 같은 규칙으로 처리한다. */
     @Transactional
     public void deleteFormation(Long formationId, UUID currentUserId) {
-        Formation existingFormation = formationRepository.findByIdWithUserAndTeam(formationId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다."));
+        deleteFormations(List.of(formationId), currentUserId);
+    }
 
-        if (!existingFormation.getTeam().getOwner().getUserId().equals(currentUserId)) {
-            throw new IllegalArgumentException("이 포메이션을 삭제할 권한이 없습니다.");
+    /**
+     * 포메이션을 하나 또는 여러 개 삭제한다.
+     * 하나라도 없거나 내 팀의 포메이션이 아니면 아무것도 지우지 않고 예외를 던진다.
+     * 배치·심판 정보도 같은 트랜잭션에서 DELETE 한 번씩으로 함께 지운다. 운영 DB에는 ON DELETE CASCADE가 있지만
+     * 이에 기대지 않고 직접 지워, DB 설정과 상관없이 같은 결과가 나오게 한다.
+     */
+    @Transactional
+    public void deleteFormations(List<Long> formationIds, UUID currentUserId) {
+        Set<Long> ids = DeleteIds.normalize(formationIds);
+
+        List<Long> ownedIds = formationRepository.findIdsOwnedBy(ids, currentUserId);
+        if (ownedIds.size() != ids.size()) {
+            throw new IllegalArgumentException("존재하지 않거나 삭제할 권한이 없는 포메이션이 있습니다: "
+                    + DeleteIds.missing(ids, ownedIds));
         }
-        
-        // Formation 엔티티의 Cascade 설정으로 인해 FormationPlayer와 FormationQuarterReferee는 자동으로 삭제됨
-        formationRepository.delete(existingFormation);
+
+        placementRepository.deleteByFormationIds(ids);
+        quarterRefereeRepository.deleteByFormationIds(ids);
+        formationRepository.deleteAllByIdInBatch(ids);
     }
 
     /**

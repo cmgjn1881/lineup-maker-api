@@ -1,5 +1,7 @@
 package com.lineupmaker.player.service;
 
+import com.lineupmaker.common.request.DeleteIds;
+import com.lineupmaker.formation.repository.FormationPlayerRepository;
 import com.lineupmaker.player.dto.PlayerCreateRequest;
 import com.lineupmaker.player.dto.PlayerUpdateRequest;
 import com.lineupmaker.player.entity.Player;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -19,6 +22,9 @@ import java.util.UUID;
 public class PlayerService {
 
     private static final int MAX_PLAYERS_PER_TEAM = 30;
+    // 용병은 정규 선수와 따로 센다
+    static final int MAX_GUESTS_PER_TEAM = 10;
+    static final String GUEST_BACK_NUMBER_MESSAGE = "용병은 등번호를 입력할 수 없습니다.";
     // DB 제약조건 player_back_number_check와 같은 범위
     static final int MIN_BACK_NUMBER = 1;
     static final int MAX_BACK_NUMBER = 99;
@@ -38,6 +44,7 @@ public class PlayerService {
 
     private final PlayerRepository playerRepository;
     private final TeamRepository teamRepository;
+    private final FormationPlayerRepository placementRepository;
 
     @Transactional
     public Player createPlayer(Long teamId, PlayerCreateRequest request, UUID ownerId) {
@@ -49,9 +56,20 @@ public class PlayerService {
             throw new IllegalArgumentException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
+        boolean guest = Boolean.TRUE.equals(request.getGuest());
+        if (guest) {
+            validateGuestCapacity(teamId, request);
+            return playerRepository.save(Player.builder()
+                    .team(team)
+                    .name(request.getName())
+                    .position(request.getPosition())
+                    .guest(true)
+                    .build());
+        }
+
         validateBackNumber(request.getBackNumber());
 
-        long currentPlayerCount = playerRepository.countByTeamTeamId(teamId);
+        long currentPlayerCount = playerRepository.countByTeamTeamIdAndGuest(teamId, false);
         if (currentPlayerCount >= MAX_PLAYERS_PER_TEAM) {
             throw new IllegalStateException("선수는 팀당 최대 " + MAX_PLAYERS_PER_TEAM + "명까지 생성할 수 있습니다.");
         }
@@ -71,6 +89,17 @@ public class PlayerService {
         return playerRepository.save(newPlayer);
     }
 
+    /** 용병 추가 조건: 등번호 없이, 팀당 최대 10명. */
+    private void validateGuestCapacity(Long teamId, PlayerCreateRequest request) {
+        if (request.getBackNumber() != null) {
+            throw new IllegalArgumentException(GUEST_BACK_NUMBER_MESSAGE);
+        }
+        long currentGuestCount = playerRepository.countByTeamTeamIdAndGuest(teamId, true);
+        if (currentGuestCount >= MAX_GUESTS_PER_TEAM) {
+            throw new IllegalStateException("용병은 팀당 최대 " + MAX_GUESTS_PER_TEAM + "명까지 추가할 수 있습니다.");
+        }
+    }
+
     @Transactional
     public Player updatePlayer(Long playerId, PlayerUpdateRequest request, UUID ownerId) {
 
@@ -79,6 +108,15 @@ public class PlayerService {
 
         if (!player.getTeam().getOwner().getUserId().equals(ownerId)) {
             throw new IllegalArgumentException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
+        }
+
+        // 용병은 이름·포지션만 수정한다 (정규 선수로 바꾸는 기능은 아직 없다)
+        if (player.isGuest()) {
+            if (request.getBackNumber() != null) {
+                throw new IllegalArgumentException(GUEST_BACK_NUMBER_MESSAGE);
+            }
+            player.updateDetails(request.getName(), request.getPosition(), null);
+            return player;
         }
 
         // 등번호를 보내지 않았거나(부분 수정) 그대로면 중복 검사 없이 나머지만 수정한다
@@ -100,17 +138,29 @@ public class PlayerService {
         return player;
     }
 
+    /** 단건 삭제 (구버전 앱 호환용). 일괄 삭제와 같은 규칙으로 처리한다. */
     @Transactional
-    public void deletePlayer(Long playerId, UUID ownerId) {
+    public void deletePlayer(Long teamId, Long playerId, UUID ownerId) {
+        deletePlayers(teamId, List.of(playerId), ownerId);
+    }
 
-        Player player = playerRepository.findByIdWithTeam(playerId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 선수 ID입니다: " + playerId));
+    /**
+     * 팀의 선수를 하나 또는 여러 명 삭제한다.
+     * 하나라도 없거나, 이 팀 소속이 아니거나, 팀 주인이 아니면 아무것도 지우지 않고 예외를 던진다.
+     * 포메이션에 배치된 기록도 같은 트랜잭션에서 DELETE 한 번으로 함께 지운다.
+     */
+    @Transactional
+    public void deletePlayers(Long teamId, List<Long> playerIds, UUID ownerId) {
+        Set<Long> ids = DeleteIds.normalize(playerIds);
 
-        if (!player.getTeam().getOwner().getUserId().equals(ownerId)) {
-            throw new IllegalArgumentException("이 선수를 삭제할 권한이 없습니다. (팀 소유자만 가능)");
+        List<Long> ownedIds = playerRepository.findIdsInTeamOwnedBy(ids, teamId, ownerId);
+        if (ownedIds.size() != ids.size()) {
+            throw new IllegalArgumentException("존재하지 않거나 삭제할 권한이 없는 선수가 있습니다: "
+                    + DeleteIds.missing(ids, ownedIds));
         }
 
-        playerRepository.delete(player);
+        placementRepository.deleteByPlayerIds(ids);
+        playerRepository.deleteAllByIdInBatch(ids);
     }
 
     public List<Player> getPlayersByTeamId(Long teamId) {

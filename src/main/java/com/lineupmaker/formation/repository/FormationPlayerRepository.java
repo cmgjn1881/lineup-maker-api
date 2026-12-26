@@ -16,6 +16,16 @@ public interface FormationPlayerRepository extends JpaRepository<FormationPlayer
     @Query("DELETE FROM FormationPlayer fp WHERE fp.formation.formationId = :formationId")
     int deleteByFormationId(@Param("formationId") Long formationId);
 
+    /** 여러 포메이션의 배치를 DELETE 한 번으로 지운다 (포메이션 일괄 삭제용). */
+    @Modifying
+    @Query("DELETE FROM FormationPlayer fp WHERE fp.formation.formationId IN :formationIds")
+    int deleteByFormationIds(@Param("formationIds") Collection<Long> formationIds);
+
+    /** 여러 선수의 배치를 DELETE 한 번으로 지운다 (선수 일괄 삭제용). */
+    @Modifying
+    @Query("DELETE FROM FormationPlayer fp WHERE fp.player.playerId IN :playerIds")
+    int deleteByPlayerIds(@Param("playerIds") Collection<Long> playerIds);
+
     /**
      * [Fetch Join 적용]
      * 특정 포메이션에 속한 모든 선수 배치 정보를 가져올 때, 연관된 Player 엔티티를 함께 조회합니다.

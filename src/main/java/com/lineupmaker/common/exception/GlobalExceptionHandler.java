@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 record ErrorResponse(int status, String message) {}
@@ -59,6 +60,20 @@ public class GlobalExceptionHandler {
         }
 
         ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message);
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    /**
+     * 경로·쿼리 값의 타입이 맞지 않을 때 (예: ?ids=abc, /api/formation/abc).
+     * 클라이언트 입력 오류이므로 500 대신 400으로 응답한다.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException ex) {
+        log.warn("Type Mismatch: {}={}", ex.getName(), ex.getValue());
+        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                "요청 값의 형식이 올바르지 않습니다: " + ex.getName());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(response);

@@ -1,5 +1,6 @@
 package com.lineupmaker.player.controller;
 
+import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.player.dto.PlayerCreateRequest;
 import com.lineupmaker.player.dto.PlayerResponse;
 import com.lineupmaker.player.dto.PlayerUpdateRequest;
@@ -32,7 +33,9 @@ public class PlayerController {
 
     private final PlayerService playerService;
 
-    @Operation(summary = "팀에 선수 추가", description = "특정 팀에 새로운 선수를 추가합니다. 등번호는 1~99이며 팀 안에서 중복될 수 없습니다.")
+    @Operation(summary = "팀에 선수 추가", description = "특정 팀에 새로운 선수를 추가합니다. "
+            + "정규 선수는 등번호(1~99, 팀 안에서 중복 불가)가 필요하고 팀당 최대 30명입니다. "
+            + "용병은 `guest: true`로 보내고 등번호는 보내지 않으며, 정규 선수와 따로 팀당 최대 10명입니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "선수 추가 성공"),
@@ -45,7 +48,11 @@ public class PlayerController {
                             @ExampleObject(name = "등번호 중복",
                                     value = "{\"status\": 400, \"message\": \"이미 사용중인 등번호입니다.\"}"),
                             @ExampleObject(name = "선수 수 제한",
-                                    value = "{\"status\": 400, \"message\": \"선수는 팀당 최대 30명까지 생성할 수 있습니다.\"}")
+                                    value = "{\"status\": 400, \"message\": \"선수는 팀당 최대 30명까지 생성할 수 있습니다.\"}"),
+                            @ExampleObject(name = "용병 수 제한",
+                                    value = "{\"status\": 400, \"message\": \"용병은 팀당 최대 10명까지 추가할 수 있습니다.\"}"),
+                            @ExampleObject(name = "용병에 등번호",
+                                    value = "{\"status\": 400, \"message\": \"용병은 등번호를 입력할 수 없습니다.\"}")
                     }))
     })
     @PostMapping
@@ -72,7 +79,7 @@ public class PlayerController {
     }
 
     @Operation(summary = "선수 정보 수정", description = "특정 선수의 정보를 수정합니다. 보내지 않은 값(null)은 기존 값을 유지합니다. "
-            + "등번호를 바꿀 때는 1~99이며 팀 안에서 중복될 수 없습니다.")
+            + "등번호를 바꿀 때는 1~99이며 팀 안에서 중복될 수 없습니다. 용병은 이름과 포지션만 수정할 수 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
@@ -95,15 +102,52 @@ public class PlayerController {
         return ResponseEntity.ok(new PlayerResponse(updatedPlayer));
     }
 
-    @Operation(summary = "선수 삭제", description = "특정 선수를 팀에서 삭제합니다.")
+    @Operation(summary = "선수 삭제 (한 명 또는 여러 명)",
+            description = "팀의 선수를 한 번에 최대 " + DeleteIds.MAX_SIZE + "명까지 삭제합니다. "
+                    + "ID가 하나여도 이 API를 씁니다. 예: `?ids=12` 또는 `?ids=12,13` (`?ids=12&ids=13`도 가능). "
+                    + "하나라도 없거나, 이 팀 소속이 아니거나, 내 팀이 아니면 아무것도 삭제하지 않고 400으로 응답합니다. "
+                    + "포메이션에 배치된 기록도 함께 삭제됩니다.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "삭제 성공"),
+            @ApiResponse(responseCode = "400", description = "삭제 실패. 아무것도 삭제되지 않았습니다.",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "없거나 권한 없는 ID 포함",
+                                    value = "{\"status\": 400, \"message\": \"존재하지 않거나 삭제할 권한이 없는 선수가 있습니다: [13]\"}"),
+                            @ExampleObject(name = "ID 없음",
+                                    value = "{\"status\": 400, \"message\": \"삭제할 ID를 하나 이상 보내 주세요.\"}"),
+                            @ExampleObject(name = "개수 초과",
+                                    value = "{\"status\": 400, \"message\": \"한 번에 최대 100개까지 삭제할 수 있습니다.\"}")
+                    }))
+    })
+    @DeleteMapping
+    public ResponseEntity<Void> deletePlayers(
+            @Parameter(description = "선수가 속한 팀의 ID") @PathVariable Long teamId,
+            @Parameter(description = "삭제할 선수 ID 목록", example = "12,13") @RequestParam(required = false) List<Long> ids,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
+
+        UUID ownerId = UUID.fromString(userDetails.getUsername());
+        playerService.deletePlayers(teamId, ids, ownerId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 구버전 앱 호환용. 새 코드는 {@code DELETE /api/teams/{teamId}/players?ids=} 를 쓴다.
+     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
+     */
+    @Deprecated
+    @Operation(summary = "선수 단건 삭제 (사용 중단 예정)",
+            description = "구버전 앱 호환용입니다. 새 코드는 `DELETE /api/teams/{teamId}/players?ids=` 를 사용하세요.",
+            deprecated = true)
     @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/{playerId}")
     public ResponseEntity<Void> deletePlayer(
+            @Parameter(description = "선수가 속한 팀의 ID") @PathVariable Long teamId,
             @Parameter(description = "삭제할 선수의 ID") @PathVariable Long playerId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
 
         UUID ownerId = UUID.fromString(userDetails.getUsername());
-        playerService.deletePlayer(playerId, ownerId);
+        playerService.deletePlayer(teamId, playerId, ownerId);
         return ResponseEntity.noContent().build();
     }
 }

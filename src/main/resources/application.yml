@@ -21,6 +21,10 @@ kakao:
     key: ${KAKAO_ADMIN_KEY}
 
 spring:
+  profiles:
+    # 프로필을 지정하지 않고 실행하면(IDE 실행 등) dev로 뜬다.
+    # 운영은 SPRING_PROFILES_ACTIVE=prod로 지정하므로 이 값이 적용되지 않는다.
+    default: dev
   main:
     lazy-initialization: true
   jackson:

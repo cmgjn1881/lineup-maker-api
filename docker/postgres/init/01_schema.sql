@@ -9,6 +9,7 @@
 -- 운영 스키마를 바꿀 때는 docs/migrations에 SQL을 추가하고, 이 파일도 다시 덤프해 갱신한다.
 -- 2026-12-23: docs/migrations/2026-12-23_add_foreign_key_indexes.sql의 인덱스 4개를 손으로 추가
 --             (pg_dump 출력 형식과 순서에 맞춤. 다음에 다시 덤프하면 같은 내용이 나와야 한다)
+-- 2026-12-26: docs/migrations/2026-12-26_add_player_guest.sql의 용병 컬럼·제약을 손으로 반영 (pg_dump 출력과 같음)
 
 --
 -- PostgreSQL database dump
@@ -140,10 +141,12 @@ CREATE TABLE public.player (
     player_id bigint NOT NULL,
     team_id bigint NOT NULL,
     name character varying(50) NOT NULL,
-    back_number integer NOT NULL,
+    back_number integer,
     "position" character varying(20) NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT player_back_number_check CHECK (((back_number >= 1) AND (back_number <= 99)))
+    is_guest boolean DEFAULT false NOT NULL,
+    CONSTRAINT player_back_number_check CHECK (((back_number >= 1) AND (back_number <= 99))),
+    CONSTRAINT player_guest_back_number_check CHECK ((is_guest = (back_number IS NULL)))
 );
 
 --
