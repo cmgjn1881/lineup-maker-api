@@ -22,7 +22,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        log.error("Access Denied: {}", ex.getMessage(), ex); // [수정] 에러 로그 기록
+        // 남의 리소스 요청. 서버 오류가 아니므로 스택 트레이스 없이 경고로 남긴다
+        log.warn("Access Denied: {}", ex.getMessage());
         ErrorResponse response = new ErrorResponse(HttpStatus.FORBIDDEN.value(), "접근이 거부되었습니다: " + ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
@@ -53,7 +54,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex) {
-        log.error("Illegal Argument: {}", ex.getMessage(), ex); // 에러 로그 기록
+        // 대부분 입력 오류(등번호 중복, 이름 누락 등)라 경고 한 줄로 남긴다.
+        // 코드 버그로 생긴 경우를 추적할 수 있도록 스택 트레이스는 debug 레벨로 남긴다.
+        log.warn("Illegal Argument: {}", ex.getMessage());
+        log.debug("Illegal Argument stack trace", ex);
 
         String message = ex.getMessage();
 
@@ -137,7 +141,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalStateException(IllegalStateException ex) {
-        log.error("Illegal State: {}", ex.getMessage(), ex); // 에러 로그 기록
+        // 개수 제한 초과 등 요청을 처리할 수 없는 상태. 경고 한 줄로 남기고 스택 트레이스는 debug 레벨로 남긴다
+        log.warn("Illegal State: {}", ex.getMessage());
+        log.debug("Illegal State stack trace", ex);
         ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
@@ -161,7 +167,8 @@ public class GlobalExceptionHandler {
     // 모든 나머지 예외를 처리하는 핸들러
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleAllUncaughtException(Exception ex) {
-        log.error("Uncaught Exception: {}", ex.getMessage(), ex); // 에러 로그 기록
+        // 예상하지 못한 서버 오류만 ERROR와 스택 트레이스로 남긴다
+        log.error("Uncaught Exception: {}", ex.getMessage(), ex);
         ErrorResponse response = new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), "서버 내부 오류가 발생했습니다.");
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)

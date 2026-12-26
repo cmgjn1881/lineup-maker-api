@@ -4,6 +4,7 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,6 +22,7 @@ import java.util.Collections;
 import java.util.Date;
 
 @Component
+@Slf4j
 public class JwtTokenProvider {
 
     private final Key key;
@@ -112,15 +114,16 @@ public class JwtTokenProvider {
         try {
             return parseToken(token).getPayload();
         } catch (io.jsonwebtoken.security.SecurityException | MalformedJwtException e) {
-            System.err.println("Invalid JWT signature or format: " + e.getMessage());
+            log.warn("Invalid JWT signature or format: {}", e.getMessage());
             throw e;
         } catch (ExpiredJwtException e) {
-            System.err.println("Expired JWT token: " + e.getMessage());
+            // Access Token은 주기적으로 만료되는 게 정상이라(앱이 갱신한다) debug로만 남긴다
+            log.debug("Expired JWT token: {}", e.getMessage());
             throw e;
         } catch (UnsupportedJwtException e) {
-            System.err.println("Unsupported JWT token: " + e.getMessage());
+            log.warn("Unsupported JWT token: {}", e.getMessage());
         } catch (IllegalArgumentException e) {
-            System.err.println("JWT claims string is empty: " + e.getMessage());
+            log.warn("JWT claims string is empty: {}", e.getMessage());
         }
         return null;
     }
