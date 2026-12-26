@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 648" width="1000" height="648" role="img" aria-label="데이터 모델 (ERD)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">
+<title>데이터 모델 (ERD)</title>
+<rect x="1" y="1" width="998" height="646" rx="16" fill="#f5f8f6" stroke="#d5ded8"/>
+<path d="M290 110H370" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M300 103V117" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M357 110L370 103M357 110L370 117" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M630 110H710" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M640 103V117" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M697 110L710 103M697 110L710 117" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M530 200V350" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M523 210H537" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M530 337L523 350M530 337L537 350" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M160 254V300H440V350" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M153 264H167" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M440 337L433 350M440 337L447 350" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M840 254V350" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M833 264H847" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M840 337L833 350M840 337L847 350" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M370 430H290" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M360 423V437" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M303 430L290 423M303 430L290 437" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M630 430H710" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M640 423V437" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<path d="M697 430L710 423M697 430L710 437" fill="none" stroke="#8a9a90" stroke-width="1.8"/>
+<rect x="30" y="40" width="260" height="214" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<path d="M30 80V52a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
+<text x="44" y="66" font-size="14" fill="#fff" font-weight="700" text-anchor="start">users</text>
+<text x="276" y="66" font-size="12" fill="#d9efe2" font-weight="400" text-anchor="end">사용자</text>
+<text x="44" y="102" font-size="13.5" fill="#17231c" font-weight="600" text-anchor="start">user_id</text>
+<rect x="244" y="88" width="32" height="19" rx="5" fill="#fff0c2"/>
+<text x="260" y="102" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
+<text x="44" y="129" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">username</text>
+<text x="44" y="156" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">email</text>
+<text x="44" y="183" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">provider</text>
+<text x="44" y="210" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">provider_id</text>
+<text x="44" y="237" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">status</text>
+<rect x="370" y="40" width="260" height="160" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<path d="M370 80V52a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
+<text x="384" y="66" font-size="14" fill="#fff" font-weight="700" text-anchor="start">team</text>
+<text x="616" y="66" font-size="12" fill="#d9efe2" font-weight="400" text-anchor="end">팀</text>
+<text x="384" y="102" font-size="13.5" fill="#17231c" font-weight="600" text-anchor="start">team_id</text>
+<rect x="584" y="88" width="32" height="19" rx="5" fill="#fff0c2"/>
+<text x="600" y="102" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
+<text x="384" y="129" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">owner_id</text>
+<rect x="584" y="115" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="600" y="129" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="384" y="156" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">name</text>
+<text x="384" y="183" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">created_at</text>
+<rect x="710" y="40" width="260" height="214" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<path d="M710 80V52a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
+<text x="724" y="66" font-size="14" fill="#fff" font-weight="700" text-anchor="start">player</text>
+<text x="956" y="66" font-size="12" fill="#d9efe2" font-weight="400" text-anchor="end">선수 · 용병</text>
+<text x="724" y="102" font-size="13.5" fill="#17231c" font-weight="600" text-anchor="start">player_id</text>
+<rect x="924" y="88" width="32" height="19" rx="5" fill="#fff0c2"/>
+<text x="940" y="102" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
+<text x="724" y="129" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">team_id</text>
+<rect x="924" y="115" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="940" y="129" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="724" y="156" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">name</text>
+<text x="724" y="183" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">position</text>
+<text x="724" y="210" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">back_number</text>
+<text x="724" y="237" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">is_guest</text>
+<rect x="30" y="350" width="260" height="160" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<path d="M30 390V362a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
+<text x="44" y="376" font-size="12.5" fill="#fff" font-weight="700" text-anchor="start">formation_quarter_referee</text>
+<text x="276" y="376" font-size="12" fill="#d9efe2" font-weight="400" text-anchor="end">쿼터별 심판</text>
+<text x="44" y="412" font-size="13.5" fill="#17231c" font-weight="600" text-anchor="start">id</text>
+<rect x="244" y="398" width="32" height="19" rx="5" fill="#fff0c2"/>
+<text x="260" y="412" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
+<text x="44" y="439" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">formation_id</text>
+<rect x="244" y="425" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="260" y="439" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="44" y="466" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">quarter</text>
+<text x="44" y="493" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">referee_name</text>
+<rect x="370" y="350" width="260" height="268" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<path d="M370 390V362a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
+<text x="384" y="376" font-size="14" fill="#fff" font-weight="700" text-anchor="start">formation</text>
+<text x="616" y="376" font-size="12" fill="#d9efe2" font-weight="400" text-anchor="end">라인업</text>
+<text x="384" y="412" font-size="13.5" fill="#17231c" font-weight="600" text-anchor="start">formation_id</text>
+<rect x="584" y="398" width="32" height="19" rx="5" fill="#fff0c2"/>
+<text x="600" y="412" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
+<text x="384" y="439" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">user_id</text>
+<rect x="584" y="425" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="600" y="439" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="384" y="466" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">team_id</text>
+<rect x="584" y="452" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="600" y="466" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="384" y="493" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">name</text>
+<text x="384" y="520" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">match_at</text>
+<text x="384" y="547" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">match_place</text>
+<text x="384" y="574" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">opponent</text>
+<text x="384" y="601" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">updated_at</text>
+<rect x="710" y="350" width="260" height="214" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<path d="M710 390V362a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
+<text x="724" y="376" font-size="14" fill="#fff" font-weight="700" text-anchor="start">formation_player</text>
+<text x="956" y="376" font-size="12" fill="#d9efe2" font-weight="400" text-anchor="end">선수 배치</text>
+<text x="724" y="412" font-size="13.5" fill="#17231c" font-weight="600" text-anchor="start">fp_id</text>
+<rect x="924" y="398" width="32" height="19" rx="5" fill="#fff0c2"/>
+<text x="940" y="412" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
+<text x="724" y="439" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">formation_id</text>
+<rect x="924" y="425" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="940" y="439" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="724" y="466" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">player_id</text>
+<rect x="924" y="452" width="32" height="19" rx="5" fill="#e1ecfb"/>
+<text x="940" y="466" font-size="11" fill="#2456a6" font-weight="700" text-anchor="middle">FK</text>
+<text x="724" y="493" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">quarter</text>
+<text x="724" y="520" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">coord_x</text>
+<text x="724" y="547" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">coord_y</text>
+</svg>

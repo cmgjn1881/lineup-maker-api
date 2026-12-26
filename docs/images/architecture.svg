@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" role="img" aria-label="시스템 구성도" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">
+<title>시스템 구성도</title>
+<rect x="1" y="1" width="998" height="438" rx="16" fill="#f5f8f6" stroke="#d5ded8"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6b62"/></marker></defs>
+<rect x="40" y="110" width="190" height="84" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<rect x="56" y="128" width="5" height="48" rx="2.5" fill="#61a5c2"/>
+<text x="74" y="149.0" font-size="17" fill="#17231c" font-weight="700" text-anchor="start">웹</text>
+<text x="74" y="171.0" font-size="13" fill="#5d6b62" font-weight="400" text-anchor="start">React · Vercel</text>
+<rect x="40" y="246" width="190" height="84" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<rect x="56" y="264" width="5" height="48" rx="2.5" fill="#61a5c2"/>
+<text x="74" y="285.0" font-size="17" fill="#17231c" font-weight="700" text-anchor="start">앱</text>
+<text x="74" y="307.0" font-size="13" fill="#5d6b62" font-weight="400" text-anchor="start">squad-builder</text>
+<rect x="370" y="60" width="250" height="320" rx="12" fill="#fff" stroke="#1f7a4d" stroke-width="1.5"/>
+<path d="M370 112V72a12 12 0 0 1 12-12h226a12 12 0 0 1 12 12v40z" fill="#1f7a4d"/>
+<text x="495" y="92" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">Lineup Maker API</text>
+<rect x="390" y="130" width="210" height="56" rx="8" fill="#eaf4ee"/>
+<text x="495" y="154" font-size="15" fill="#17231c" font-weight="600" text-anchor="middle">Spring Security</text>
+<text x="495" y="173" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">JWT 인증</text>
+<rect x="390" y="198" width="210" height="56" rx="8" fill="#eaf4ee"/>
+<text x="495" y="222" font-size="15" fill="#17231c" font-weight="600" text-anchor="middle">Spring Web</text>
+<text x="495" y="241" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">REST API</text>
+<rect x="390" y="266" width="210" height="56" rx="8" fill="#eaf4ee"/>
+<text x="495" y="290" font-size="15" fill="#17231c" font-weight="600" text-anchor="middle">Spring Data JPA</text>
+<text x="495" y="309" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">데이터 접근</text>
+<text x="495" y="360" font-size="13" fill="#5d6b62" font-weight="400" text-anchor="middle">Docker · Render</text>
+<rect x="770" y="60" width="190" height="84" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<rect x="786" y="78" width="5" height="48" rx="2.5" fill="#4169e1"/>
+<text x="804" y="99.0" font-size="17" fill="#17231c" font-weight="700" text-anchor="start">PostgreSQL</text>
+<text x="804" y="121.0" font-size="13" fill="#5d6b62" font-weight="400" text-anchor="start">Supabase</text>
+<rect x="770" y="178" width="190" height="84" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<rect x="786" y="196" width="5" height="48" rx="2.5" fill="#e0392b"/>
+<text x="804" y="217.0" font-size="17" fill="#17231c" font-weight="700" text-anchor="start">Redis</text>
+<text x="804" y="239.0" font-size="13" fill="#5d6b62" font-weight="400" text-anchor="start">Upstash</text>
+<rect x="770" y="296" width="190" height="84" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
+<rect x="786" y="314" width="5" height="48" rx="2.5" fill="#e6b800"/>
+<text x="804" y="335.0" font-size="17" fill="#17231c" font-weight="700" text-anchor="start">카카오 API</text>
+<text x="804" y="357.0" font-size="13" fill="#5d6b62" font-weight="400" text-anchor="start">로그인 · 연결 해제</text>
+<path d="M230 152H300V205H368" fill="none" stroke="#5d6b62" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M230 288H300V235H368" fill="none" stroke="#5d6b62" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="300" y="136" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">HTTPS</text>
+<path d="M620 102H768" fill="none" stroke="#5d6b62" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="694" y="92" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">팀 · 선수 · 라인업</text>
+<path d="M620 220H768" fill="none" stroke="#5d6b62" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="694" y="210" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">토큰</text>
+<path d="M620 338H768" fill="none" stroke="#5d6b62" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="694" y="328" font-size="12.5" fill="#5d6b62" font-weight="400" text-anchor="middle">사용자 확인</text>
+</svg>
