@@ -1,0 +1,129 @@
+package com.lineupmaker.formation.service;
+
+import com.lineupmaker.formation.dto.FormationCreateRequest;
+import com.lineupmaker.formation.entity.Formation;
+import com.lineupmaker.team.entity.Team;
+import com.lineupmaker.user.entity.Users;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Slice;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 포메이션 목록 페이징(무한 스크롤)과 수정 시각(updatedAt) 정렬.
+ */
+@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@Import(FormationService.class)
+class FormationPageTest {
+
+    @Autowired
+    private TestEntityManager em;
+
+    @Autowired
+    private FormationService formationService;
+
+    private UUID userId;
+    private Long teamId;
+    private final List<Long> createdIds = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() {
+        Users user = em.persist(Users.builder().username("me").build());
+        Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
+        Users other = em.persist(Users.builder().username("other").build());
+        Team othersTeam = em.persist(Team.builder().owner(other).name("남의 팀").build());
+        userId = user.getUserId();
+        teamId = team.getTeamId();
+
+        for (int i = 1; i <= 25; i++) {
+            Formation f = em.persist(Formation.builder().user(user).team(team).name(String.format("F%02d", i)).build());
+            createdIds.add(f.getFormationId());
+        }
+        em.persist(Formation.builder().user(other).team(othersTeam).name("남의 포메이션").build());
+        em.flush();
+        em.clear();
+    }
+
+    @Test
+    void newFormationStartsWithUpdatedAtEqualToCreatedAt() {
+        Formation f = em.find(Formation.class, createdIds.get(0));
+        assertThat(f.getUpdatedAt()).isEqualTo(f.getCreatedAt().toInstant(java.time.ZoneOffset.UTC));
+    }
+
+    @Test
+    void pagesThroughAllFormationsWithoutDuplicatesInUpdatedAtOrder() {
+        List<Formation> all = new ArrayList<>();
+        Slice<Formation> slice;
+        int page = 0;
+        do {
+            slice = formationService.getFormationPage(userId, teamId, null, page++, 10);
+            all.addAll(slice.getContent());
+        } while (slice.hasNext());
+
+        assertThat(page).isEqualTo(3); // 10 + 10 + 5
+        assertThat(all).extracting(Formation::getFormationId).doesNotHaveDuplicates()
+                .containsExactlyInAnyOrderElementsOf(createdIds); // 남의 팀 포메이션은 없다
+        assertThat(all).isSortedAccordingTo(
+                Comparator.comparing(Formation::getUpdatedAt).thenComparing(Formation::getFormationId).reversed());
+    }
+
+    @Test
+    void lastPageHasNoNext() {
+        Slice<Formation> last = formationService.getFormationPage(userId, teamId, null, 2, 10);
+        assertThat(last.getContent()).hasSize(5);
+        assertThat(last.hasNext()).isFalse();
+
+        Slice<Formation> beyond = formationService.getFormationPage(userId, teamId, null, 3, 10);
+        assertThat(beyond.getContent()).isEmpty();
+        assertThat(beyond.hasNext()).isFalse();
+    }
+
+    @Test
+    void editedFormationMovesToTopOfFirstPage() throws InterruptedException {
+        Long oldest = createdIds.get(0);
+        Thread.sleep(5);
+
+        FormationCreateRequest request = new FormationCreateRequest();
+        request.setName("수정됨");
+        formationService.updateFormation(oldest, request, userId);
+        em.flush();
+        em.clear();
+
+        Slice<Formation> first = formationService.getFormationPage(userId, teamId, "updatedAt", 0, 10);
+        assertThat(first.getContent().get(0).getFormationId()).isEqualTo(oldest);
+        assertThat(first.getContent().get(0).getName()).isEqualTo("수정됨");
+
+        // 생성순 정렬에서는 그대로 맨 마지막이다
+        Slice<Formation> byCreated = formationService.getFormationPage(userId, teamId, "createdAt", 2, 10);
+        assertThat(byCreated.getContent().get(byCreated.getContent().size() - 1).getFormationId()).isEqualTo(oldest);
+    }
+
+    @Test
+    void sortsByName() {
+        Slice<Formation> first = formationService.getFormationPage(userId, teamId, "name", 0, 3);
+        assertThat(first.getContent()).extracting(Formation::getName).containsExactly("F01", "F02", "F03");
+    }
+
+    @Test
+    void rejectsInvalidPageSizeAndSort() {
+        assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, null, -1, 10))
+                .hasMessage("page는 0 이상이어야 합니다.");
+        assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, null, 0, 0))
+                .hasMessage("size는 1~50 사이여야 합니다.");
+        assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, null, 0, 51))
+                .hasMessage("size는 1~50 사이여야 합니다.");
+        assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, "random", 0, 10))
+                .hasMessage("sort는 updatedAt, createdAt, name 중 하나여야 합니다.");
+    }
+}

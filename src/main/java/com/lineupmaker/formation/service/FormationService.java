@@ -21,6 +21,8 @@ import com.lineupmaker.team.repository.TeamRepository;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -144,6 +146,7 @@ public class FormationService {
         placementRepository.deleteByFormationId(formationId);
         quarterRefereeRepository.deleteByFormationId(formationId);
 
+        existingFormation.touch();
         existingFormation.updateName(request.getName());
         existingFormation.updateMatchInfo(
                 request.getMatchAt(),
@@ -170,6 +173,38 @@ public class FormationService {
             }
         }
         return formationRepository.findByUser_UserIdAndTeam_TeamId(userId, teamId, sorting);
+    }
+
+    static final int DEFAULT_PAGE_SIZE = 10;
+    static final int MAX_PAGE_SIZE = 50;
+
+    /**
+     * 포메이션 목록을 페이지 단위로 조회한다 (무한 스크롤용).
+     * 정렬: updatedAt(기본, 최근 수정순) / createdAt(최근 생성순) / name(이름순).
+     * 같은 값이 있어도 페이지 사이에 항목이 겹치거나 빠지지 않도록 formationId로 한 번 더 정렬한다.
+     */
+    public Slice<Formation> getFormationPage(UUID userId, Long teamId, String sort, int page, int size) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page는 0 이상이어야 합니다.");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size는 1~" + MAX_PAGE_SIZE + " 사이여야 합니다.");
+        }
+        return formationRepository.findByUser_UserIdAndTeam_TeamId(
+                userId, teamId, PageRequest.of(page, size, pageSort(sort)));
+    }
+
+    static Sort pageSort(String sort) {
+        if (!StringUtils.hasText(sort) || "updatedAt".equalsIgnoreCase(sort)) {
+            return Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("formationId"));
+        }
+        if ("createdAt".equalsIgnoreCase(sort)) {
+            return Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("formationId"));
+        }
+        if ("name".equalsIgnoreCase(sort)) {
+            return Sort.by(Sort.Order.asc("name"), Sort.Order.asc("formationId"));
+        }
+        throw new IllegalArgumentException("sort는 updatedAt, createdAt, name 중 하나여야 합니다.");
     }
 
     /**

@@ -3,6 +3,7 @@ package com.lineupmaker.formation.controller;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationListResponse;
+import com.lineupmaker.formation.dto.FormationPageResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
 import com.lineupmaker.formation.dto.FormationThumbnailPoint;
 import com.lineupmaker.formation.entity.Formation;
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -63,7 +65,46 @@ public class FormationController {
         }
     }
 
-    @Operation(summary = "팀의 포메이션 목록 조회", description = "특정 팀에 속한 모든 포메이션 목록을 조회합니다. 각 항목의 thumbnail에는 1쿼터 선수 좌표(0~1000)와 등번호·포지션이, filledQuarters에는 선수가 배치된 쿼터 수(0~4)가 들어 있습니다.")
+    @Operation(summary = "팀의 포메이션 목록 조회 (페이지 단위, 무한 스크롤)",
+            description = "팀의 포메이션을 페이지 단위로 조회합니다. `page`는 0부터 시작하고, `size`는 기본 10·최대 50입니다. "
+                    + "`hasNext`가 false가 될 때까지 page를 1씩 늘려 요청합니다. "
+                    + "정렬은 `sort=updatedAt`(기본, 최근 수정순), `createdAt`(최근 생성순), `name`(이름순)입니다. "
+                    + "포메이션을 수정·삭제하면 순서가 바뀌므로 첫 페이지부터 다시 불러오세요. "
+                    + "각 항목은 기존 목록 API와 같은 형태입니다(thumbnail, filledQuarters, 경기 일정 포함).")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 page·size·sort",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "size 범위 밖",
+                                    value = "{\"status\": 400, \"message\": \"size는 1~50 사이여야 합니다.\"}"),
+                            @ExampleObject(name = "지원하지 않는 정렬",
+                                    value = "{\"status\": 400, \"message\": \"sort는 updatedAt, createdAt, name 중 하나여야 합니다.\"}")
+                    }))
+    })
+    @GetMapping("/page")
+    public ResponseEntity<FormationPageResponse> getFormationPage(
+            @Parameter(description = "포메이션을 조회할 팀의 ID") @RequestParam Long teamId,
+            @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기 (1~50)", example = "10") @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "정렬 기준: updatedAt(기본) / createdAt / name") @RequestParam(required = false) String sort,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
+
+        UUID ownerId = UUID.fromString(userDetails.getUsername());
+        Slice<Formation> slice = formationService.getFormationPage(ownerId, teamId, sort, page, size);
+        return ResponseEntity.ok(new FormationPageResponse(
+                toListResponses(slice.getContent()), page, size, slice.hasNext()));
+    }
+
+    /**
+     * 구버전 앱 호환용. 새 코드는 {@code GET /api/formation/page} 를 쓴다.
+     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
+     */
+    @Deprecated
+    @Operation(summary = "팀의 포메이션 전체 목록 조회 (사용 중단 예정)",
+            description = "구버전 앱 호환용입니다. 새 코드는 `GET /api/formation/page` 를 사용하세요. "
+                    + "팀의 모든 포메이션을 한 번에 조회합니다.",
+            deprecated = true)
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     public ResponseEntity<List<FormationListResponse>> getFormations(
@@ -74,15 +115,19 @@ public class FormationController {
 
         UUID ownerId = UUID.fromString(userDetails.getUsername());
         List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
+        return ResponseEntity.ok(toListResponses(formations));
+    }
+
+    /** 목록 항목에 썸네일과 작성 쿼터 수를 붙인다. 개수와 상관없이 쿼리 2번으로 끝난다. */
+    private List<FormationListResponse> toListResponses(List<Formation> formations) {
         Map<Long, List<FormationThumbnailPoint>> thumbnails = formationService.getFirstQuarterThumbnails(formations);
         Map<Long, Integer> filledQuarters = formationService.getFilledQuarterCounts(formations);
-        List<FormationListResponse> responses = formations.stream()
+        return formations.stream()
                 .map(formation -> new FormationListResponse(
                         formation,
                         thumbnails.getOrDefault(formation.getFormationId(), List.of()),
                         filledQuarters.getOrDefault(formation.getFormationId(), 0)))
                 .collect(Collectors.toList());
-        return ResponseEntity.ok(responses);
     }
 
     @Operation(summary = "단일 포메이션 상세 조회", description = "특정 포메이션의 상세 정보를 조회합니다.")

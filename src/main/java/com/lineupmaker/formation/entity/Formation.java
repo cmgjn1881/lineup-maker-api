@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,6 +39,10 @@ public class Formation {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** 마지막 수정 시각. 생성 시 createdAt과 같은 시점이고, 포메이션을 수정할 때마다 touch()로 갱신한다. */
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
     // 경기 일정 (선택). 모두 비어 있을 수 있다. match_at은 시점(Instant)이라 TIMESTAMPTZ 컬럼에 저장한다.
     @Column(name = "match_at")
     private Instant matchAt;
@@ -56,7 +61,20 @@ public class Formation {
         this.user = user;
         this.team = team;
         this.name = name;
-        this.createdAt = LocalDateTime.now();
+        // created_at은 시간대 없는 컬럼이라 UTC 기준으로 저장한다 (응답에서 UTC로 읽는다).
+        // 서버 시간대(로컬 Mac은 KST, Render는 UTC)와 상관없이 updatedAt과 같은 시점이 된다.
+        Instant now = Instant.now();
+        this.createdAt = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+        this.updatedAt = now;
+    }
+
+    /**
+     * 수정 시각을 현재로 갱신한다.
+     * 배치만 바꾸는 수정은 formation 행 자체가 바뀌지 않아 JPA 자동 갱신(@PreUpdate)이 동작하지 않으므로,
+     * 수정 API에서 직접 호출한다.
+     */
+    public void touch() {
+        this.updatedAt = Instant.now();
     }
 
     /**

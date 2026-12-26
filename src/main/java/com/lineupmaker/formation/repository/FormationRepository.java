@@ -1,6 +1,8 @@
 package com.lineupmaker.formation.repository;
 
 import com.lineupmaker.formation.entity.Formation;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +16,9 @@ import java.util.UUID;
 public interface FormationRepository extends JpaRepository<Formation, Long> {
 
     List<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Sort sort);
+
+    /** 페이지 단위 목록 (무한 스크롤). Slice라 전체 개수(count) 쿼리 없이 다음 페이지 여부만 확인한다. */
+    Slice<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Pageable pageable);
 
     long countByTeamTeamId(Long teamId);
 
