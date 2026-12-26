@@ -15,6 +15,7 @@ public class FormationResponse {
     private final Long formationId;
     private final String name;
     private final Instant createdAt;
+    private final Instant updatedAt;
 
     // Team Information
     private final Long teamId;
@@ -37,6 +38,7 @@ public class FormationResponse {
         this.formationId = formation.getFormationId();
         this.name = formation.getName();
         this.createdAt = formation.getCreatedAt().toInstant(ZoneOffset.UTC);
+        this.updatedAt = formation.getUpdatedAt();
 
         this.teamId = formation.getTeam().getTeamId();
         this.teamName = formation.getTeam().getName();

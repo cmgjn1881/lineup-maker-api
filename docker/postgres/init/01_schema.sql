@@ -10,6 +10,7 @@
 -- 2026-12-23: docs/migrations/2026-12-23_add_foreign_key_indexes.sql의 인덱스 4개를 손으로 추가
 --             (pg_dump 출력 형식과 순서에 맞춤. 다음에 다시 덤프하면 같은 내용이 나와야 한다)
 -- 2026-12-26: docs/migrations/2026-12-26_add_player_guest.sql의 용병 컬럼·제약을 손으로 반영 (pg_dump 출력과 같음)
+-- 2026-12-26: docs/migrations/2026-12-26_add_formation_updated_at.sql의 updated_at 컬럼을 손으로 반영 (pg_dump 출력과 같음)
 
 --
 -- PostgreSQL database dump
@@ -54,7 +55,8 @@ CREATE TABLE public.formation (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     match_at timestamp with time zone,
     match_place character varying(100),
-    opponent character varying(100)
+    opponent character varying(100),
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 --

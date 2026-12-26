@@ -20,6 +20,9 @@ public class FormationListResponse {
     @Schema(description = "생성 시각 (UTC, ISO-8601)", example = "2026-12-19T03:00:00Z")
     private final Instant createdAt;
 
+    @Schema(description = "마지막 수정 시각 (UTC, ISO-8601). 처음에는 생성 시각과 같습니다.", example = "2026-12-20T08:30:00Z")
+    private final Instant updatedAt;
+
     /** 1쿼터 선수 위치. 목록 화면의 미니 피치 썸네일에 사용합니다. 배치가 없으면 빈 목록입니다. */
     @Schema(description = "1쿼터 선수 위치와 등번호·포지션. 미니 피치 썸네일에 사용합니다. 1쿼터 배치가 없으면 빈 목록입니다.")
     private final List<FormationThumbnailPoint> thumbnail;
@@ -50,6 +53,7 @@ public class FormationListResponse {
         this.formationId = formation.getFormationId();
         this.name = formation.getName();
         this.createdAt = formation.getCreatedAt().toInstant(ZoneOffset.UTC);
+        this.updatedAt = formation.getUpdatedAt();
         this.thumbnail = thumbnail;
         this.filledQuarters = filledQuarters;
         this.matchAt = formation.getMatchAtInstant();

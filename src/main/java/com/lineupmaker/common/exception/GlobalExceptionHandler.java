@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -74,6 +75,17 @@ public class GlobalExceptionHandler {
         log.warn("Type Mismatch: {}={}", ex.getName(), ex.getValue());
         ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
                 "요청 값의 형식이 올바르지 않습니다: " + ex.getName());
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    /** 필수 쿼리 파라미터가 빠졌을 때 (예: teamId 없이 목록 조회). 500 대신 400으로 응답한다. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingServletRequestParameterException(MissingServletRequestParameterException ex) {
+        log.warn("Missing Parameter: {}", ex.getParameterName());
+        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                "필수 요청 값이 없습니다: " + ex.getParameterName());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(response);
