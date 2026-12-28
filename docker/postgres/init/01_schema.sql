@@ -215,6 +215,42 @@ CREATE TABLE public.users (
 );
 
 --
+-- Name: user_identity; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_identity (
+    identity_id bigint NOT NULL,
+    user_id uuid NOT NULL,
+    provider character varying(20) NOT NULL,
+    provider_id character varying(255) NOT NULL,
+    email character varying(255),
+    linked_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: user_identity_identity_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_identity_identity_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: user_identity_identity_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_identity_identity_id_seq OWNED BY public.user_identity.identity_id;
+
+--
+-- Name: user_identity identity_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity ALTER COLUMN identity_id SET DEFAULT nextval('public.user_identity_identity_id_seq'::regclass);
+
+--
 -- Name: formation formation_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -308,6 +344,27 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (user_id);
 
 --
+-- Name: user_identity user_identity_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity
+    ADD CONSTRAINT user_identity_pkey PRIMARY KEY (identity_id);
+
+--
+-- Name: user_identity user_identity_provider_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity
+    ADD CONSTRAINT user_identity_provider_key UNIQUE (provider, provider_id);
+
+--
+-- Name: user_identity user_identity_user_provider_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity
+    ADD CONSTRAINT user_identity_user_provider_key UNIQUE (user_id, provider);
+
+--
 -- Name: idx_formation_player_player_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -391,6 +448,25 @@ ALTER TABLE ONLY public.player
 
 ALTER TABLE ONLY public.team
     ADD CONSTRAINT team_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
+
+--
+-- Name: user_identity user_identity_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity
+    ADD CONSTRAINT user_identity_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
+
+--
+-- Row Level Security: Supabase Data API 경로를 막는다 (정책 없음, 소유자는 검사 제외)
+--
+
+ALTER TABLE public.formation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.formation_player ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.formation_quarter_referee ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.player ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.team ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_identity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
 --
 -- PostgreSQL database dump complete

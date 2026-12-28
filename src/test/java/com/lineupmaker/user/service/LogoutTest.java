@@ -31,7 +31,7 @@ class LogoutTest {
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
     private final UserService userService =
-            new UserService(null, null, tokenProvider, refreshTokenRepository, redisTemplate, null, null, null);
+            new UserService(null, null, tokenProvider, refreshTokenRepository, redisTemplate, null, null, null, null, null);
 
     @Test
     void logoutBlacklistsAccessTokenAndDeletesRefreshToken() {

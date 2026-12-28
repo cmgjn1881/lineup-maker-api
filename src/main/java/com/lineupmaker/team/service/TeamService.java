@@ -24,7 +24,7 @@ import java.util.UUID;
 public class TeamService {
 
     // 2026-12: 3 → 2로 줄임. 이미 3개를 가진 사용자는 기존 팀을 그대로 쓰고, 새 팀 생성만 막힌다.
-    static final int MAX_TEAMS_PER_USER = 2;
+    public static final int MAX_TEAMS_PER_USER = 2;
     // DB 컬럼 team.name VARCHAR(100)과 같은 길이
     static final int MAX_NAME_LENGTH = 100;
 

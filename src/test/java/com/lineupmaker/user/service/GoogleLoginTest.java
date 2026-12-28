@@ -1,12 +1,7 @@
 package com.lineupmaker.user.service;
 
 import com.lineupmaker.common.exception.ExternalApiUnavailableException;
-import com.lineupmaker.user.dto.LoginResponse;
 import com.lineupmaker.user.dto.SocialLoginRequest;
-import com.lineupmaker.user.entity.Users;
-import com.lineupmaker.user.jwt.JwtTokenProvider;
-import com.lineupmaker.user.repository.RefreshTokenRepository;
-import com.lineupmaker.user.repository.UserRepository;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -14,26 +9,17 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Date;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * 구글 로그인: ID 토큰 검증(서명·발급자·대상·만료)과 계정 생성·재로그인.
@@ -141,69 +127,36 @@ class GoogleLoginTest {
 
     @Test
     void usernameFallsBackToEmailThenDefaultAndFitsColumn() {
-        assertThat(UserService.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", "me@gmail.com", " 홍길동 ")))
+        assertThat(SocialTokenVerifier.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", "me@gmail.com", " 홍길동 ")))
                 .isEqualTo("홍길동");
-        assertThat(UserService.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", "me@gmail.com", null)))
+        assertThat(SocialTokenVerifier.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", "me@gmail.com", null)))
                 .isEqualTo("me");
-        assertThat(UserService.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", null, " ")))
+        assertThat(SocialTokenVerifier.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", null, " ")))
                 .isEqualTo("구글 사용자");
         String longName = "가".repeat(60);
-        assertThat(UserService.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", null, longName)))
+        assertThat(SocialTokenVerifier.googleUsername(new GoogleIdTokenVerifier.GoogleUserInfo("1", null, longName)))
                 .hasSize(50);
     }
 
-    // --- 로그인 흐름
+    // --- 로그인 수단 구분 (계정 생성·재로그인은 SocialLoginFlowTest)
 
-    private final UserRepository userRepository = mock(UserRepository.class);
-    private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
-    private final TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
-    private final UserService userService = new UserService(userRepository, null,
-            new JwtTokenProvider(Base64.getEncoder().encodeToString(new byte[64]), 3600, 604800),
-            refreshTokenRepository, null, null, verifier, transactionTemplate);
+    private final SocialTokenVerifier socialTokenVerifier = new SocialTokenVerifier(null, verifier);
 
-    @SuppressWarnings("unchecked")
-    private void runTransactionsInline() {
-        when(transactionTemplate.execute(any())).thenAnswer(inv -> ((TransactionCallback<Object>) inv.getArgument(0)).doInTransaction(null));
+    @Test
+    void googleProviderIsCaseInsensitive() {
+        SocialProfile profile = socialTokenVerifier.verify(new SocialLoginRequest("GOOGLE", null, validToken()));
+        assertThat(profile).isEqualTo(new SocialProfile("google", "109876543210", "me@gmail.com", "홍길동"));
     }
 
     @Test
-    void firstGoogleLoginCreatesGoogleAccount() {
-        runTransactionsInline();
-        when(userRepository.findByProviderAndProviderId("google", "109876543210")).thenReturn(Optional.empty());
-        when(userRepository.saveAndFlush(any(Users.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        LoginResponse response = userService.socialLogin(new SocialLoginRequest("google", null, validToken()));
-
-        assertThat(response.getUsername()).isEqualTo("홍길동");
-        assertThat(response.getEmail()).isEqualTo("me@gmail.com");
-        assertThat(response.getAccessToken()).isNotBlank();
-        verify(userRepository).saveAndFlush(org.mockito.ArgumentMatchers.argThat(u ->
-                "google".equals(u.getProvider()) && "109876543210".equals(u.getProviderId())));
-    }
-
-    @Test
-    void returningGoogleUserLogsIntoSameAccount() {
-        runTransactionsInline();
-        Users existing = Users.builder().userId(java.util.UUID.randomUUID()).username("옛 이름")
-                .provider("google").providerId("109876543210").build();
-        when(userRepository.findByProviderAndProviderId(eq("google"), eq("109876543210"))).thenReturn(Optional.of(existing));
-
-        LoginResponse response = userService.socialLogin(new SocialLoginRequest("GOOGLE", null, validToken()));
-
-        assertThat(response.getUserId()).isEqualTo(existing.getUserId());
-        assertThat(existing.getUsername()).isEqualTo("홍길동"); // 구글의 최신 이름으로 갱신
-    }
-
-    @Test
-    void invalidGoogleTokenCreatesNothing() {
-        assertThatThrownBy(() -> userService.socialLogin(new SocialLoginRequest("google", null, token(OTHER_KEY, c -> {}))))
+    void invalidGoogleTokenIsRejected() {
+        assertThatThrownBy(() -> socialTokenVerifier.verify(new SocialLoginRequest("google", null, token(OTHER_KEY, c -> {}))))
                 .hasMessage("유효하지 않은 구글 토큰입니다.");
-        verify(transactionTemplate, org.mockito.Mockito.never()).execute(any());
     }
 
     @Test
     void unknownProviderIsRejected() {
-        assertThatThrownBy(() -> userService.socialLogin(new SocialLoginRequest("naver", "x", null)))
+        assertThatThrownBy(() -> socialTokenVerifier.verify(new SocialLoginRequest("naver", "x", null)))
                 .hasMessage("지원하지 않는 소셜 로그인입니다.");
     }
 }

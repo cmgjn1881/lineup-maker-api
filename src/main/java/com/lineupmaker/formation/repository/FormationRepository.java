@@ -1,10 +1,12 @@
 package com.lineupmaker.formation.repository;
 
 import com.lineupmaker.formation.entity.Formation;
+import com.lineupmaker.user.entity.Users;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -47,4 +49,9 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
             + "WHERE t.owner.userId = :ownerId AND f.matchAt >= :from "
             + "ORDER BY f.matchAt ASC, f.formationId ASC")
     List<Formation> findUpcoming(@Param("ownerId") UUID ownerId, @Param("from") Instant from, Pageable pageable);
+
+    /** 계정 합치기: 옮기는 팀의 포메이션 작성자도 새 주인으로 바꾼다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Formation f SET f.user = :to WHERE f.team.teamId IN :teamIds")
+    int moveUserByTeamIds(@Param("teamIds") Collection<Long> teamIds, @Param("to") Users to);
 }
