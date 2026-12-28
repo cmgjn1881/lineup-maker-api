@@ -1,7 +1,6 @@
 package com.lineupmaker.user.controller;
 
 import com.lineupmaker.user.dto.*;
-import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -67,19 +66,12 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "내 정보 조회")
+    @Operation(summary = "내 정보 조회", description = "identities에 연결된 로그인 수단(카카오·구글)과 각 수단의 이메일이 연결한 순서로 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/info")
     public ResponseEntity<InfoResponse> getUserInfo(@Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
         UUID userId = UUID.fromString(userDetails.getUsername());
-        Users user = userService.findById(userId);
-
-        InfoResponse response = InfoResponse.builder()
-                .username(user.getUsername())
-                .email(user.getEmail())
-                .build();
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(userService.getInfo(userId));
     }
 
     @Operation(summary = "토큰 갱신 (Access & Refresh)", description = "유효한 Refresh Token을 사용하여 새로운 Access Token과 Refresh Token을 모두 재발급받습니다. "

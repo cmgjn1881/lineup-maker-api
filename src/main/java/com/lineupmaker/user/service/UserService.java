@@ -3,9 +3,11 @@ package com.lineupmaker.user.service;
 import com.lineupmaker.common.exception.InvalidRefreshTokenException;
 import com.lineupmaker.user.dto.*;
 import com.lineupmaker.user.entity.RefreshToken;
+import com.lineupmaker.user.entity.UserIdentity;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.jwt.JwtTokenProvider;
 import com.lineupmaker.user.repository.RefreshTokenRepository;
+import com.lineupmaker.user.repository.UserIdentityRepository;
 import com.lineupmaker.user.repository.UserRepository;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +33,9 @@ public class UserService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final RedisTemplate<String, Object> redisTemplate;
     private final KakaoApiService kakaoApiService;
-    private final GoogleIdTokenVerifier googleIdTokenVerifier;
+    private final SocialTokenVerifier socialTokenVerifier;
+    private final SocialIdentityService socialIdentityService;
+    private final UserIdentityRepository identityRepository;
     private final TransactionTemplate transactionTemplate;
 
     @Transactional
@@ -73,12 +77,9 @@ public class UserService {
         return createAndSaveTokens(user);
     }
 
-    static final int USERNAME_MAX_LENGTH = 50;
-    static final String DEFAULT_GOOGLE_USERNAME = "구글 사용자";
-
     /**
-     * 소셜 로그인 (카카오·구글). 계정은 로그인 수단(provider)과 그 서비스의 사용자 ID로 구분한다.
-     * 같은 이메일이라도 카카오 계정과 구글 계정은 별개 계정이다.
+     * 소셜 로그인 (카카오·구글). 계정은 로그인 수단(user_identity)으로 찾는다.
+     * 계정 연결을 하지 않았다면 같은 이메일이라도 카카오 계정과 구글 계정은 별개 계정이다.
      *
      * 외부 호출(카카오 API, 구글 공개키)은 트랜잭션 밖에서 하고, DB 작업만 트랜잭션으로 묶는다.
      * 트랜잭션이 열려 있으면 DB 커넥션을 잡고 있으므로, 외부 서버가 느릴 때(최대 15초)
@@ -87,65 +88,53 @@ public class UserService {
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse socialLogin(SocialLoginRequest request) {
-        SocialProfile profile;
-        if ("kakao".equalsIgnoreCase(request.getProvider())) {
-            KakaoApiService.KakaoUserInfo kakao = kakaoApiService.getUserInfo(request.getAccessToken());
-            profile = new SocialProfile("kakao", kakao.getId(), kakao.getEmail(), kakao.getNickname());
-        } else if ("google".equalsIgnoreCase(request.getProvider())) {
-            GoogleIdTokenVerifier.GoogleUserInfo google = googleIdTokenVerifier.verify(request.getIdToken());
-            profile = new SocialProfile("google", google.id(), google.email(), googleUsername(google));
-        } else {
-            throw new IllegalArgumentException("지원하지 않는 소셜 로그인입니다.");
-        }
+        SocialProfile profile = socialTokenVerifier.verify(request);
 
         // 같은 클래스 안의 @Transactional 메서드를 직접 부르면 프록시를 거치지 않아 적용되지 않으므로 TransactionTemplate을 쓴다
         return transactionTemplate.execute(status -> findOrCreateUserAndLogin(profile));
     }
 
-    /** 로그인 수단에서 받은 사용자 정보. */
-    private record SocialProfile(String provider, String providerId, String email, String username) {}
-
-    /** 구글 이름 → 이메일 앞부분 → 기본값 순으로 쓰고, DB 길이(50자)에 맞춰 자른다. */
-    static String googleUsername(GoogleIdTokenVerifier.GoogleUserInfo google) {
-        String name = google.name();
-        if (!StringUtils.hasText(name) && StringUtils.hasText(google.email())) {
-            name = google.email().substring(0, google.email().indexOf('@') < 0 ? google.email().length() : google.email().indexOf('@'));
-        }
-        if (!StringUtils.hasText(name)) {
-            return DEFAULT_GOOGLE_USERNAME;
-        }
-        name = name.trim();
-        if (name.codePointCount(0, name.length()) > USERNAME_MAX_LENGTH) {
-            name = name.substring(0, name.offsetByCodePoints(0, USERNAME_MAX_LENGTH));
-        }
-        return name;
-    }
-
     // socialLogin의 TransactionTemplate 안(쓰기 트랜잭션)에서 실행된다.
     private LoginResponse findOrCreateUserAndLogin(SocialProfile profile) {
-        Users user = userRepository.findByProviderAndProviderId(profile.provider(), profile.providerId())
-                .map(existingUser -> {
+        Users user = socialIdentityService.find(profile.provider(), profile.providerId())
+                .map(identity -> {
+                    Users existingUser = identity.getUser();
                     if ("WITHDRAWN".equals(existingUser.getStatus())) {
                         existingUser.activate();
                     }
-                    // 로그인 수단에서 받아온 최신 정보로 업데이트
-                    existingUser.updateEmail(profile.email());
-                    existingUser.updateUsername(profile.username());
+                    identity.updateEmail(profile.email());
+                    // 로그인 수단이 하나뿐인 계정만 이름·이메일을 그 수단의 최신 정보로 갱신한다.
+                    // 카카오·구글을 모두 연결한 계정은 어느 쪽으로 로그인하느냐에 따라 이름이 바뀌지 않게 그대로 둔다.
+                    if (identityRepository.countByUser_UserId(existingUser.getUserId()) == 1) {
+                        existingUser.updateEmail(profile.email());
+                        existingUser.updateUsername(profile.username());
+                    }
                     return existingUser;
                 })
                 .orElseGet(() -> {
-                    Users newUser = Users.builder()
+                    Users newUser = userRepository.saveAndFlush(Users.builder()
                             .userId(UUID.randomUUID())
                             .username(profile.username())
                             .email(profile.email())
                             .provider(profile.provider())
                             .providerId(profile.providerId())
                             .isVerified(true)
-                            .build();
-                    return userRepository.saveAndFlush(newUser);
+                            .build());
+                    identityRepository.save(new UserIdentity(newUser, profile.provider(), profile.providerId(), profile.email()));
+                    return newUser;
                 });
 
         return createAndSaveTokens(user);
+    }
+
+    /** 내 정보: 이름·이메일과 연결된 로그인 수단(연결한 순서). */
+    public InfoResponse getInfo(UUID userId) {
+        Users user = findById(userId);
+        return InfoResponse.builder()
+                .username(user.getUsername())
+                .email(user.getEmail())
+                .identities(socialIdentityService.describe(user).stream().map(IdentityResponse::from).toList())
+                .build();
     }
 
 
@@ -246,14 +235,19 @@ public class UserService {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
-        if ("kakao".equals(user.getProvider())) {
-            return user.getProviderId();
-        } else {
-            if (user.getPassword() != null && !passwordEncoder.matches(password, user.getPassword())) {
-                throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
-            }
-            return null;
+        // 어느 수단으로 로그인했든, 카카오가 연결되어 있으면 카카오 연결도 끊는다 (구글 연결 해제는 클라이언트가 한다)
+        String kakaoId = socialIdentityService.describe(user).stream()
+                .filter(identity -> "kakao".equals(identity.getProvider()))
+                .map(UserIdentity::getProviderId)
+                .findFirst()
+                .orElse(null);
+        if (kakaoId != null) {
+            return kakaoId;
         }
+        if (user.getPassword() != null && !passwordEncoder.matches(password, user.getPassword())) {
+            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+        }
+        return null;
     }
 
     @Transactional
@@ -262,7 +256,7 @@ public class UserService {
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
         refreshTokenRepository.deleteById(userId);
-        // 팀(owner_id)·포메이션(user_id)과 그 아래 선수·배치·심판 정보는 DB의 ON DELETE CASCADE로 함께 삭제된다
+        // 팀(owner_id)·포메이션(user_id)과 그 아래 선수·배치·심판 정보, 로그인 수단은 DB의 ON DELETE CASCADE로 함께 삭제된다
         userRepository.delete(user);
     }
 

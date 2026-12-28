@@ -1,0 +1,20 @@
+package com.lineupmaker.user.repository;
+
+import com.lineupmaker.user.entity.UserIdentity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface UserIdentityRepository extends JpaRepository<UserIdentity, Long> {
+
+    @Query("SELECT i FROM UserIdentity i JOIN FETCH i.user WHERE i.provider = :provider AND i.providerId = :providerId")
+    Optional<UserIdentity> findWithUser(@Param("provider") String provider, @Param("providerId") String providerId);
+
+    List<UserIdentity> findByUser_UserIdOrderByLinkedAtAscIdentityIdAsc(UUID userId);
+
+    long countByUser_UserId(UUID userId);
+}
