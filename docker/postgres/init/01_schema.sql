@@ -457,5 +457,17 @@ ALTER TABLE ONLY public.user_identity
     ADD CONSTRAINT user_identity_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
 
 --
+-- Row Level Security: Supabase Data API 경로를 막는다 (정책 없음, 소유자는 검사 제외)
+--
+
+ALTER TABLE public.formation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.formation_player ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.formation_quarter_referee ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.player ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.team ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_identity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+
+--
 -- PostgreSQL database dump complete
 --
