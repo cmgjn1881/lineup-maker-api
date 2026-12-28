@@ -20,6 +20,12 @@ kakao:
   admin:
     key: ${KAKAO_ADMIN_KEY}
 
+google:
+  # 구글 로그인 ID 토큰의 대상(aud)으로 허용할 OAuth Client ID. 여러 개면 쉼표로 구분한다.
+  # 웹 Client ID 하나면 된다 (Android도 serverClientId로 웹 Client ID를 쓴다). 비밀값이 아니다.
+  # 비어 있으면 구글 로그인만 503으로 막히고 서버는 정상적으로 뜬다.
+  client-ids: ${GOOGLE_CLIENT_IDS:}
+
 spring:
   profiles:
     # 프로필을 지정하지 않고 실행하면(IDE 실행 등) dev로 뜬다.

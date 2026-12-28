@@ -44,7 +44,23 @@ public class AuthController {
 //        return ResponseEntity.ok(response);
 //    }
 
-    @Operation(summary = "소셜 로그인 (카카오)")
+    @Operation(summary = "소셜 로그인 (카카오·구글)",
+            description = "카카오는 `{\"provider\":\"kakao\",\"accessToken\":\"...\"}`, "
+                    + "구글은 `{\"provider\":\"google\",\"idToken\":\"...\"}`로 보냅니다. "
+                    + "처음 로그인하면 계정이 만들어집니다. 같은 이메일이라도 카카오 계정과 구글 계정은 별개 계정입니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "로그인 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 토큰 또는 지원하지 않는 provider",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "구글 토큰 오류 (만료·서명 불일치·다른 앱의 토큰)",
+                                    value = "{\"status\": 400, \"message\": \"유효하지 않은 구글 토큰입니다.\"}"),
+                            @ExampleObject(name = "카카오 토큰 오류",
+                                    value = "{\"status\": 400, \"message\": \"유효하지 않은 카카오 토큰입니다.\"}")
+                    })),
+            @ApiResponse(responseCode = "503", description = "카카오·구글 서버 응답 지연",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 503, \"message\": \"구글 서버 응답이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.\"}")))
+    })
     @PostMapping("/social-login")
     public ResponseEntity<LoginResponse> socialLogin(@RequestBody SocialLoginRequest request) {
         LoginResponse response = userService.socialLogin(request);
