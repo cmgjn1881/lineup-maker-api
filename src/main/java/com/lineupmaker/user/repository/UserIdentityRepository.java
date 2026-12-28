@@ -1,7 +1,9 @@
 package com.lineupmaker.user.repository;
 
 import com.lineupmaker.user.entity.UserIdentity;
+import com.lineupmaker.user.entity.Users;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,4 +19,8 @@ public interface UserIdentityRepository extends JpaRepository<UserIdentity, Long
     List<UserIdentity> findByUser_UserIdOrderByLinkedAtAscIdentityIdAsc(UUID userId);
 
     long countByUser_UserId(UUID userId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE UserIdentity i SET i.user = :to WHERE i.user.userId = :fromUserId")
+    int moveAll(@Param("fromUserId") UUID fromUserId, @Param("to") Users to);
 }
