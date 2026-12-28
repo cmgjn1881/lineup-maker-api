@@ -31,6 +31,7 @@ public class UserService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final RedisTemplate<String, Object> redisTemplate;
     private final KakaoApiService kakaoApiService;
+    private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final TransactionTemplate transactionTemplate;
 
     @Transactional
@@ -72,45 +73,73 @@ public class UserService {
         return createAndSaveTokens(user);
     }
 
+    static final int USERNAME_MAX_LENGTH = 50;
+    static final String DEFAULT_GOOGLE_USERNAME = "구글 사용자";
+
     /**
-     * 카카오 호출은 트랜잭션 밖에서 하고, DB 작업만 트랜잭션으로 묶는다.
-     * 트랜잭션이 열려 있으면 DB 커넥션을 잡고 있으므로, 카카오가 느릴 때(최대 15초)
+     * 소셜 로그인 (카카오·구글). 계정은 로그인 수단(provider)과 그 서비스의 사용자 ID로 구분한다.
+     * 같은 이메일이라도 카카오 계정과 구글 계정은 별개 계정이다.
+     *
+     * 외부 호출(카카오 API, 구글 공개키)은 트랜잭션 밖에서 하고, DB 작업만 트랜잭션으로 묶는다.
+     * 트랜잭션이 열려 있으면 DB 커넥션을 잡고 있으므로, 외부 서버가 느릴 때(최대 15초)
      * 커넥션 풀(3개)이 바닥나 다른 API까지 멈추는 것을 막기 위해서다.
      * (NOT_SUPPORTED: 클래스에 붙은 readOnly 트랜잭션도 열지 않는다)
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse socialLogin(SocialLoginRequest request) {
-        if (!"kakao".equalsIgnoreCase(request.getProvider())) {
+        SocialProfile profile;
+        if ("kakao".equalsIgnoreCase(request.getProvider())) {
+            KakaoApiService.KakaoUserInfo kakao = kakaoApiService.getUserInfo(request.getAccessToken());
+            profile = new SocialProfile("kakao", kakao.getId(), kakao.getEmail(), kakao.getNickname());
+        } else if ("google".equalsIgnoreCase(request.getProvider())) {
+            GoogleIdTokenVerifier.GoogleUserInfo google = googleIdTokenVerifier.verify(request.getIdToken());
+            profile = new SocialProfile("google", google.id(), google.email(), googleUsername(google));
+        } else {
             throw new IllegalArgumentException("지원하지 않는 소셜 로그인입니다.");
         }
 
-        KakaoApiService.KakaoUserInfo kakaoUserInfo = kakaoApiService.getUserInfo(request.getAccessToken());
-
         // 같은 클래스 안의 @Transactional 메서드를 직접 부르면 프록시를 거치지 않아 적용되지 않으므로 TransactionTemplate을 쓴다
-        return transactionTemplate.execute(status -> findOrCreateUserAndLogin(kakaoUserInfo));
+        return transactionTemplate.execute(status -> findOrCreateUserAndLogin(profile));
+    }
+
+    /** 로그인 수단에서 받은 사용자 정보. */
+    private record SocialProfile(String provider, String providerId, String email, String username) {}
+
+    /** 구글 이름 → 이메일 앞부분 → 기본값 순으로 쓰고, DB 길이(50자)에 맞춰 자른다. */
+    static String googleUsername(GoogleIdTokenVerifier.GoogleUserInfo google) {
+        String name = google.name();
+        if (!StringUtils.hasText(name) && StringUtils.hasText(google.email())) {
+            name = google.email().substring(0, google.email().indexOf('@') < 0 ? google.email().length() : google.email().indexOf('@'));
+        }
+        if (!StringUtils.hasText(name)) {
+            return DEFAULT_GOOGLE_USERNAME;
+        }
+        name = name.trim();
+        if (name.codePointCount(0, name.length()) > USERNAME_MAX_LENGTH) {
+            name = name.substring(0, name.offsetByCodePoints(0, USERNAME_MAX_LENGTH));
+        }
+        return name;
     }
 
     // socialLogin의 TransactionTemplate 안(쓰기 트랜잭션)에서 실행된다.
-    private LoginResponse findOrCreateUserAndLogin(KakaoApiService.KakaoUserInfo kakaoUserInfo) {
-        String providerId = kakaoUserInfo.getId();
-
-        Users user = userRepository.findByProviderAndProviderId("kakao", providerId)
+    private LoginResponse findOrCreateUserAndLogin(SocialProfile profile) {
+        Users user = userRepository.findByProviderAndProviderId(profile.provider(), profile.providerId())
                 .map(existingUser -> {
                     if ("WITHDRAWN".equals(existingUser.getStatus())) {
                         existingUser.activate();
                     }
-                    // 카카오에서 받아온 최신 정보로 업데이트
-                    existingUser.updateEmail(kakaoUserInfo.getEmail());
-                    existingUser.updateUsername(kakaoUserInfo.getNickname());
+                    // 로그인 수단에서 받아온 최신 정보로 업데이트
+                    existingUser.updateEmail(profile.email());
+                    existingUser.updateUsername(profile.username());
                     return existingUser;
                 })
                 .orElseGet(() -> {
                     Users newUser = Users.builder()
                             .userId(UUID.randomUUID())
-                            .username(kakaoUserInfo.getNickname())
-                            .email(kakaoUserInfo.getEmail()) // 이메일 정보 추가
-                            .provider("kakao")
-                            .providerId(providerId)
+                            .username(profile.username())
+                            .email(profile.email())
+                            .provider(profile.provider())
+                            .providerId(profile.providerId())
                             .isVerified(true)
                             .build();
                     return userRepository.saveAndFlush(newUser);
