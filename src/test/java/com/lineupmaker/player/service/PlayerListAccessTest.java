@@ -1,5 +1,6 @@
 package com.lineupmaker.player.service;
 
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.player.entity.Player;
 import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.user.entity.Users;
@@ -15,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 선수 목록은 팀 주인만 조회할 수 있다. */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
-@Import(PlayerService.class)
+@Import({PlayerService.class, TeamAccess.class})
 class PlayerListAccessTest {
 
     @Autowired

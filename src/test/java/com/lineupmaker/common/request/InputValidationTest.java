@@ -1,5 +1,6 @@
 package com.lineupmaker.common.request;
 
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.PlayerPlacementDto;
 import com.lineupmaker.formation.service.FormationService;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 이름 누락·길이 초과·같은 쿼터 중복 배치를 DB 오류(500) 전에 400(IllegalArgumentException)으로 막는다.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
-@Import({PlayerService.class, FormationService.class, TeamService.class})
+@Import({PlayerService.class, FormationService.class, TeamService.class, TeamAccess.class})
 class InputValidationTest {
 
     @Autowired

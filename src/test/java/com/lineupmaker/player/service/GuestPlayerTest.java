@@ -1,5 +1,6 @@
 package com.lineupmaker.player.service;
 
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.player.dto.PlayerCreateRequest;
 import com.lineupmaker.player.dto.PlayerResponse;
 import com.lineupmaker.player.dto.PlayerUpdateRequest;
@@ -22,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 용병: 등번호 없이 추가하고, 정규 선수(30명)와 따로 팀당 10명까지.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
-@Import(PlayerService.class)
+@Import({PlayerService.class, TeamAccess.class})
 class GuestPlayerTest {
 
     @Autowired
