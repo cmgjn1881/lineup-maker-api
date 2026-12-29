@@ -27,6 +27,21 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
      */
     Page<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Pageable pageable);
 
+    /**
+     * 경기 날짜순 페이지 목록. 세 묶음으로 나눠 정렬한다.
+     * 1) 다가오는 경기(경기 일시 >= now): 가까운 순  2) 지난 경기: 최근 순  3) 경기 날짜 없음: 맨 뒤
+     * 같은 순서 안에서는 formationId로 한 번 더 정렬해 페이지 사이에 항목이 겹치거나 빠지지 않게 한다.
+     * Sort(Pageable)로는 이 순서를 표현할 수 없어 쿼리에 직접 적는다. pageable에는 정렬을 넣지 않는다.
+     */
+    @Query(value = "SELECT f FROM Formation f WHERE f.user.userId = :userId AND f.team.teamId = :teamId "
+            + "ORDER BY CASE WHEN f.matchAt IS NULL THEN 2 WHEN f.matchAt >= :now THEN 0 ELSE 1 END, "
+            + "CASE WHEN f.matchAt >= :now THEN f.matchAt END ASC, "
+            + "CASE WHEN f.matchAt < :now THEN f.matchAt END DESC, "
+            + "f.formationId DESC",
+            countQuery = "SELECT COUNT(f) FROM Formation f WHERE f.user.userId = :userId AND f.team.teamId = :teamId")
+    Page<Formation> findPageOrderByMatchAt(@Param("userId") UUID userId, @Param("teamId") Long teamId,
+                                           @Param("now") Instant now, Pageable pageable);
+
     long countByTeamTeamId(Long teamId);
 
     /**

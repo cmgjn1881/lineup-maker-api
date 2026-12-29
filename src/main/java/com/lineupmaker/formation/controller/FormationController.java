@@ -69,18 +69,17 @@ public class FormationController {
     @Operation(summary = "팀의 포메이션 목록 조회 (페이지 단위, 무한 스크롤)",
             description = "팀의 포메이션을 페이지 단위로 조회합니다. `page`는 0부터 시작하고, `size`는 기본 10·최대 50입니다. "
                     + "`hasNext`가 false가 될 때까지 page를 1씩 늘려 요청합니다. `totalCount`는 팀의 전체 포메이션 수입니다. "
-                    + "정렬은 `sort=updatedAt`(기본, 최근 수정순), `createdAt`(최근 생성순), `name`(이름순)입니다. "
+                    + "정렬은 `sort=updatedAt`(기본, 최근 수정순), `matchAt`(다가오는 경기를 가까운 순으로, 이어서 지난 경기를 최근 순으로, 경기 날짜가 없는 포메이션은 맨 뒤)입니다. "
+                    + "그 밖의 값은 기본 정렬로 처리합니다. "
                     + "포메이션을 수정·삭제하면 순서가 바뀌므로 첫 페이지부터 다시 불러오세요. "
                     + "각 항목은 기존 목록 API와 같은 형태입니다(thumbnail, filledQuarters, 경기 일정 포함).")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
-            @ApiResponse(responseCode = "400", description = "잘못된 page·size·sort",
+            @ApiResponse(responseCode = "400", description = "잘못된 page·size",
                     content = @Content(mediaType = "application/json", examples = {
                             @ExampleObject(name = "size 범위 밖",
-                                    value = "{\"status\": 400, \"message\": \"size는 1~50 사이여야 합니다.\"}"),
-                            @ExampleObject(name = "지원하지 않는 정렬",
-                                    value = "{\"status\": 400, \"message\": \"sort는 updatedAt, createdAt, name 중 하나여야 합니다.\"}")
+                                    value = "{\"status\": 400, \"message\": \"size는 1~50 사이여야 합니다.\"}")
                     }))
     })
     @GetMapping("/page")
@@ -88,7 +87,7 @@ public class FormationController {
             @Parameter(description = "포메이션을 조회할 팀의 ID") @RequestParam Long teamId,
             @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기 (1~50)", example = "10") @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "정렬 기준: updatedAt(기본) / createdAt / name") @RequestParam(required = false) String sort,
+            @Parameter(description = "정렬 기준: updatedAt(기본, 최근 수정순) / matchAt(다가오는 경기 먼저)") @RequestParam(required = false) String sort,
             @CurrentUserId UUID ownerId) {
         Page<Formation> result = formationService.getFormationPage(ownerId, teamId, sort, page, size);
         return ResponseEntity.ok(new FormationPageResponse(

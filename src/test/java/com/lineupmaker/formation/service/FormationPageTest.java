@@ -13,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 포메이션 목록 페이징(무한 스크롤)과 수정 시각(updatedAt) 정렬.
+ * 포메이션 목록 페이징(무한 스크롤)과 정렬: 수정 시각(updatedAt, 기본)·경기 날짜(matchAt).
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Import({FormationService.class, TeamAccess.class})
@@ -104,10 +105,6 @@ class FormationPageTest {
         Page<Formation> first = formationService.getFormationPage(userId, teamId, "updatedAt", 0, 10);
         assertThat(first.getContent().get(0).getFormationId()).isEqualTo(oldest);
         assertThat(first.getContent().get(0).getName()).isEqualTo("수정됨");
-
-        // 생성순 정렬에서는 그대로 맨 마지막이다
-        Page<Formation> byCreated = formationService.getFormationPage(userId, teamId, "createdAt", 2, 10);
-        assertThat(byCreated.getContent().get(byCreated.getContent().size() - 1).getFormationId()).isEqualTo(oldest);
     }
 
     @Test
@@ -119,20 +116,54 @@ class FormationPageTest {
     }
 
     @Test
-    void sortsByName() {
-        Page<Formation> first = formationService.getFormationPage(userId, teamId, "name", 0, 3);
-        assertThat(first.getContent()).extracting(Formation::getName).containsExactly("F01", "F02", "F03");
+    void sortsByMatchAtUpcomingFirstThenPastThenWithoutMatch() {
+        Instant now = Instant.parse("2026-12-29T12:00:00Z");
+        setMatchAt(createdIds.get(0), Instant.parse("2026-11-10T10:00:00Z")); // F01: 지난 경기
+        setMatchAt(createdIds.get(1), Instant.parse("2027-02-05T10:00:00Z")); // F02: 다가오는 경기
+        setMatchAt(createdIds.get(2), Instant.parse("2026-12-01T10:00:00Z")); // F03: 지난 경기 (최근)
+        setMatchAt(createdIds.get(3), Instant.parse("2027-01-08T10:00:00Z")); // F04: 다가오는 경기 (가장 가까움)
+        setMatchAt(createdIds.get(4), Instant.parse("2027-01-22T10:00:00Z")); // F05: 다가오는 경기
+        em.flush();
+        em.clear();
+
+        List<Formation> all = formationService.getFormationPage(userId, teamId, "matchAt", 0, 50, now).getContent();
+
+        assertThat(all).extracting(Formation::getName).startsWith("F04", "F05", "F02", "F03", "F01");
+        // 경기 날짜가 없는 포메이션은 맨 뒤에 formationId 역순으로 온다
+        assertThat(all.subList(5, all.size())).allMatch(f -> f.getMatchAt() == null)
+                .isSortedAccordingTo(Comparator.comparing(Formation::getFormationId).reversed());
+
+        // 페이지를 나눠 받아도 같은 순서다
+        List<Long> paged = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            formationService.getFormationPage(userId, teamId, "matchAt", page, 10, now).getContent()
+                    .forEach(f -> paged.add(f.getFormationId()));
+        }
+        assertThat(paged).containsExactlyElementsOf(all.stream().map(Formation::getFormationId).toList());
     }
 
     @Test
-    void rejectsInvalidPageSizeAndSort() {
+    void oldOrUnknownSortValuesFallBackToUpdatedAtOrder() {
+        List<Long> expected = formationService.getFormationPage(userId, teamId, null, 0, 50).getContent().stream()
+                .map(Formation::getFormationId).toList();
+
+        for (String sort : new String[]{"updatedAt", "createdAt", "name", "random"}) {
+            assertThat(formationService.getFormationPage(userId, teamId, sort, 0, 50).getContent())
+                    .as("sort=%s", sort).extracting(Formation::getFormationId).containsExactlyElementsOf(expected);
+        }
+    }
+
+    private void setMatchAt(Long formationId, Instant matchAt) {
+        em.find(Formation.class, formationId).updateMatchInfo(matchAt, null, null, false);
+    }
+
+    @Test
+    void rejectsInvalidPageAndSize() {
         assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, null, -1, 10))
                 .hasMessage("page는 0 이상이어야 합니다.");
         assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, null, 0, 0))
                 .hasMessage("size는 1~50 사이여야 합니다.");
         assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, null, 0, 51))
                 .hasMessage("size는 1~50 사이여야 합니다.");
-        assertThatThrownBy(() -> formationService.getFormationPage(userId, teamId, "random", 0, 10))
-                .hasMessage("sort는 updatedAt, createdAt, name 중 하나여야 합니다.");
     }
 }

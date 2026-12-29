@@ -194,18 +194,26 @@ public class FormationService {
 
     /**
      * 포메이션 목록을 페이지 단위로 조회한다 (무한 스크롤용).
-     * 정렬: updatedAt(기본, 최근 수정순) / createdAt(최근 생성순) / name(이름순).
+     * 정렬: updatedAt(기본, 최근 수정순) / matchAt(다가오는 경기 가까운 순 → 지난 경기 최근 순 → 경기 날짜 없음).
      * 같은 값이 있어도 페이지 사이에 항목이 겹치거나 빠지지 않도록 formationId로 한 번 더 정렬한다.
      */
     public Page<Formation> getFormationPage(UUID userId, Long teamId, String sort, int page, int size) {
+        return getFormationPage(userId, teamId, sort, page, size, Instant.now());
+    }
+
+    Page<Formation> getFormationPage(UUID userId, Long teamId, String sort, int page, int size, Instant now) {
         if (page < 0) {
             throw new IllegalArgumentException("page는 0 이상이어야 합니다.");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("size는 1~" + MAX_PAGE_SIZE + " 사이여야 합니다.");
         }
+        if ("matchAt".equalsIgnoreCase(sort)) {
+            return formationRepository.findPageOrderByMatchAt(userId, teamId, now, PageRequest.of(page, size));
+        }
+        // 예전에 쓰던 createdAt·name이나 모르는 값이 와도 오류 없이 기본 순서로 준다 (웹·구버전 앱 호환)
         return formationRepository.findByUser_UserIdAndTeam_TeamId(
-                userId, teamId, PageRequest.of(page, size, pageSort(sort)));
+                userId, teamId, PageRequest.of(page, size, UPDATED_AT_ORDER));
     }
 
     /**
@@ -226,18 +234,7 @@ public class FormationService {
                 .stream().findFirst();
     }
 
-    static Sort pageSort(String sort) {
-        if (!StringUtils.hasText(sort) || "updatedAt".equalsIgnoreCase(sort)) {
-            return Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("formationId"));
-        }
-        if ("createdAt".equalsIgnoreCase(sort)) {
-            return Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("formationId"));
-        }
-        if ("name".equalsIgnoreCase(sort)) {
-            return Sort.by(Sort.Order.asc("name"), Sort.Order.asc("formationId"));
-        }
-        throw new IllegalArgumentException("sort는 updatedAt, createdAt, name 중 하나여야 합니다.");
-    }
+    static final Sort UPDATED_AT_ORDER = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("formationId"));
 
     /**
      * 포메이션 목록 썸네일용 1쿼터 좌표를 포메이션 ID별로 묶어 반환합니다. 쿼리는 한 번만 실행됩니다.

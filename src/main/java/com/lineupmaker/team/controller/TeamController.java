@@ -52,15 +52,14 @@ public class TeamController {
         return ResponseEntity.status(HttpStatus.CREATED).body(new TeamResponse(newTeam));
     }
 
-    @Operation(summary = "내 팀 목록 조회", description = "현재 로그인한 사용자가 소유한 모든 팀 목록을 조회합니다.")
+    @Operation(summary = "내 팀 목록 조회", description = "현재 로그인한 사용자가 소유한 모든 팀 목록을 최근 만든 순으로 조회합니다. "
+            + "정렬 옵션은 없습니다(예전의 `sort` 값은 보내도 무시합니다).")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     public ResponseEntity<List<TeamResponse>> getMyTeams(
-            @CurrentUserId UUID ownerId,
-            @Parameter(description = "정렬 기준 (예: 'createdAt' - 최신순, 'name' - 이름순)")
-            @RequestParam(required = false) String sort) {
+            @CurrentUserId UUID ownerId) {
 
-        List<Team> teams = teamService.getTeamsByOwner(ownerId, sort);
+        List<Team> teams = teamService.getTeamsByOwner(ownerId);
         List<TeamResponse> responses = teams.stream()
                 .map(TeamResponse::new)
                 .collect(Collectors.toList());

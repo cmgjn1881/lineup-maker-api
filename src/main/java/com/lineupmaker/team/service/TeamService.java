@@ -1,6 +1,5 @@
 package com.lineupmaker.team.service;
 
-import com.lineupmaker.common.request.LegacySort;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.team.dto.TeamCreateRequest;
 import com.lineupmaker.team.dto.TeamUpdateRequest;
@@ -9,6 +8,7 @@ import com.lineupmaker.team.repository.TeamRepository;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +26,8 @@ public class TeamService {
     public static final int MAX_TEAMS_PER_USER = 2;
     // DB 컬럼 team.name VARCHAR(100)과 같은 길이
     static final int MAX_NAME_LENGTH = 100;
+    // 같은 시각에 만든 팀이 있어도 순서가 바뀌지 않도록 teamId로 한 번 더 정렬한다
+    static final Sort TEAM_ORDER = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("teamId"));
 
     /**
      * 새 팀을 만들 수 있는지 확인한다. 제한은 생성할 때만 검사하므로 기존 팀의 조회·수정에는 영향이 없다.
@@ -63,8 +65,9 @@ public class TeamService {
         return teamRepository.save(newTeam);
     }
 
-    public List<Team> getTeamsByOwner(UUID ownerId, String sort) {
-        return teamRepository.findByOwner_UserId(ownerId, LegacySort.of(sort));
+    /** 내 팀 목록. 최근 만든 팀이 먼저 온다 (정렬 옵션은 없다). */
+    public List<Team> getTeamsByOwner(UUID ownerId) {
+        return teamRepository.findByOwner_UserId(ownerId, TEAM_ORDER);
     }
 
     @Transactional

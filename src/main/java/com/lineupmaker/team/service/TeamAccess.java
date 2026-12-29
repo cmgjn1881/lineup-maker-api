@@ -15,7 +15,7 @@ import java.util.UUID;
  *   <li>{@code PlayerRepository.findIdsInTeamOwnedBy}: 선수 일괄 삭제 (canEdit)</li>
  *   <li>{@code FormationRepository.findIdsOwnedBy}: 포메이션 일괄 삭제 (canEdit)</li>
  *   <li>{@code FormationRepository.findUpcoming}: 다가오는 경기 (canView)</li>
- *   <li>{@code FormationRepository.findByUser_UserIdAndTeam_TeamId}: 포메이션 목록. 팀이 아니라 "내가 만든" 포메이션으로
+ *   <li>{@code FormationRepository.findByUser_UserIdAndTeam_TeamId}, {@code findPageOrderByMatchAt}: 포메이션 목록. 팀이 아니라 "내가 만든" 포메이션으로
  *       조회한다. 지금은 팀 주인만 포메이션을 만들 수 있어 결과가 같지만, 여러 사람이 한 팀을 쓰면 팀 기준으로 바꿔야 한다.</li>
  * </ul>
  */
