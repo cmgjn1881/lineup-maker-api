@@ -37,12 +37,12 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
     @Query("SELECT f FROM Formation f JOIN FETCH f.user JOIN FETCH f.team WHERE f.formationId = :id")
     Optional<Formation> findByIdWithUserAndTeam(@Param("id") Long id);
 
-    /** 일괄 삭제 권한 확인용: 요청한 ID 중 이 사용자가 소유한 팀의 포메이션 ID만 돌려준다. */
+    /** 일괄 삭제 권한 확인용: 요청한 ID 중 이 사용자가 소유한 팀의 포메이션 ID만 돌려준다. (TeamAccess.canEdit과 같은 조건) */
     @Query("SELECT f.formationId FROM Formation f WHERE f.formationId IN :ids AND f.team.owner.userId = :ownerId")
     List<Long> findIdsOwnedBy(@Param("ids") Collection<Long> ids, @Param("ownerId") UUID ownerId);
 
     /**
-     * 다가오는 경기: 이 사용자가 가진 모든 팀의 포메이션 중 경기 일시가 from 이후인 것을 가까운 순으로.
+     * 다가오는 경기: 이 사용자가 가진 모든 팀의 포메이션 중 경기 일시가 from 이후인 것을 가까운 순으로. (TeamAccess.canView와 같은 조건)
      * 응답에 팀 이름을 넣으므로 팀을 함께 가져온다. Pageable로 1건만 가져온다.
      */
     @Query("SELECT f FROM Formation f JOIN FETCH f.team t "

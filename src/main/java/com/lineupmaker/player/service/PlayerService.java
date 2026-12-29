@@ -9,6 +9,7 @@ import com.lineupmaker.player.entity.Player;
 import com.lineupmaker.player.repository.PlayerRepository;
 import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.team.repository.TeamRepository;
+import com.lineupmaker.team.service.TeamAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,7 @@ public class PlayerService {
     private final PlayerRepository playerRepository;
     private final TeamRepository teamRepository;
     private final FormationPlayerRepository placementRepository;
+    private final TeamAccess teamAccess;
 
     @Transactional
     public Player createPlayer(Long teamId, PlayerCreateRequest request, UUID ownerId) {
@@ -57,7 +59,7 @@ public class PlayerService {
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
 
-        if (!team.getOwner().getUserId().equals(ownerId)) {
+        if (!teamAccess.canEdit(team, ownerId)) {
             throw new IllegalArgumentException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
@@ -114,7 +116,7 @@ public class PlayerService {
         Player player = playerRepository.findByIdWithTeam(playerId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 선수 ID입니다: " + playerId));
 
-        if (!player.getTeam().getOwner().getUserId().equals(ownerId)) {
+        if (!teamAccess.canEdit(player.getTeam(), ownerId)) {
             throw new IllegalArgumentException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
@@ -157,7 +159,7 @@ public class PlayerService {
 
     /**
      * 팀의 선수를 하나 또는 여러 명 삭제한다.
-     * 하나라도 없거나, 이 팀 소속이 아니거나, 팀 주인이 아니면 아무것도 지우지 않고 예외를 던진다.
+     * 하나라도 없거나, 이 팀 소속이 아니거나, 편집 권한(TeamAccess.canEdit, 지금은 팀 주인)이 없으면 아무것도 지우지 않고 예외를 던진다.
      * 포메이션에 배치된 기록도 같은 트랜잭션에서 DELETE 한 번으로 함께 지운다.
      */
     @Transactional
@@ -181,7 +183,7 @@ public class PlayerService {
     public List<Player> getPlayersByTeamId(Long teamId, UUID ownerId) {
         Team team = teamRepository.findByIdWithUser(teamId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
-        if (!team.getOwner().getUserId().equals(ownerId)) {
+        if (!teamAccess.canView(team, ownerId)) {
             throw new AccessDeniedException("이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)");
         }
         return playerRepository.findByTeamTeamIdWithTeam(teamId);

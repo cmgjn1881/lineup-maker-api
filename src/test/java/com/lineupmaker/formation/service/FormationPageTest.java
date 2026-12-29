@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.service;
 
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.team.entity.Team;
@@ -24,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 포메이션 목록 페이징(무한 스크롤)과 수정 시각(updatedAt) 정렬.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
-@Import(FormationService.class)
+@Import({FormationService.class, TeamAccess.class})
 class FormationPageTest {
 
     @Autowired

@@ -19,6 +19,7 @@ import com.lineupmaker.player.entity.Player;
 import com.lineupmaker.player.repository.PlayerRepository;
 import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.team.repository.TeamRepository;
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -88,6 +89,7 @@ public class FormationService {
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
     private final PlayerRepository playerRepository;
+    private final TeamAccess teamAccess;
 
     @Transactional
     public Formation createFormation(FormationCreateRequest request, UUID currentUserId) {
@@ -99,7 +101,7 @@ public class FormationService {
         Team team = teamRepository.findById(request.getTeamId())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다."));
 
-        if (!team.getOwner().getUserId().equals(currentUserId)) {
+        if (!teamAccess.canEdit(team, currentUserId)) {
             throw new IllegalArgumentException("이 팀에 대한 포메이션을 생성할 권한이 없습니다.");
         }
 
@@ -130,7 +132,7 @@ public class FormationService {
         Formation formation = formationRepository.findByIdWithUserAndTeam(formationId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다: " + formationId));
 
-        if (!formation.getTeam().getOwner().getUserId().equals(currentUserId)) {
+        if (!teamAccess.canView(formation.getTeam(), currentUserId)) {
             throw new IllegalArgumentException("이 포메이션을 조회할 권한이 없습니다.");
         }
 
@@ -156,7 +158,7 @@ public class FormationService {
         Formation existingFormation = formationRepository.findByIdWithUserAndTeam(formationId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다."));
 
-        if (!existingFormation.getTeam().getOwner().getUserId().equals(currentUserId)) {
+        if (!teamAccess.canEdit(existingFormation.getTeam(), currentUserId)) {
             throw new IllegalArgumentException("이 포메이션을 수정할 권한이 없습니다.");
         }
 
@@ -284,7 +286,7 @@ public class FormationService {
 
     /**
      * 포메이션을 하나 또는 여러 개 삭제한다.
-     * 하나라도 없거나 내 팀의 포메이션이 아니면 아무것도 지우지 않고 예외를 던진다.
+     * 하나라도 없거나 편집 권한(TeamAccess.canEdit, 지금은 팀 주인)이 없는 팀의 포메이션이면 아무것도 지우지 않고 예외를 던진다.
      * 배치·심판 정보도 같은 트랜잭션에서 DELETE 한 번씩으로 함께 지운다. 운영 DB에는 ON DELETE CASCADE가 있지만
      * 이에 기대지 않고 직접 지워, DB 설정과 상관없이 같은 결과가 나오게 한다.
      */

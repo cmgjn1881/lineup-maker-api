@@ -1,5 +1,6 @@
 package com.lineupmaker.common.request;
 
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.entity.FormationPlayer;
 import com.lineupmaker.formation.entity.FormationQuarterReferee;
@@ -27,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 하나라도 삭제할 수 없으면 아무것도 지우지 않는지 확인한다.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
-@Import({FormationService.class, PlayerService.class})
+@Import({FormationService.class, PlayerService.class, TeamAccess.class})
 class BulkDeleteTest {
 
     @Autowired

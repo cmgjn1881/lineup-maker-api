@@ -45,6 +45,7 @@ public class TeamService {
 
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
+    private final TeamAccess teamAccess;
 
     @Transactional
     public Team createTeam(TeamCreateRequest request, UUID ownerId) {
@@ -81,7 +82,7 @@ public class TeamService {
         Team teamToUpdate = teamRepository.findByIdWithUser(teamId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
 
-        if (!teamToUpdate.getOwner().getUserId().equals(ownerId)) {
+        if (!teamAccess.canManage(teamToUpdate, ownerId)) {
             throw new AccessDeniedException("팀을 수정할 권한이 없습니다. (소유자만 가능)");
         }
 
@@ -97,7 +98,7 @@ public class TeamService {
         Team teamToDelete = teamRepository.findByIdWithUser(teamId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
 
-        if (!teamToDelete.getOwner().getUserId().equals(ownerId)) {
+        if (!teamAccess.canManage(teamToDelete, ownerId)) {
             throw new AccessDeniedException("팀을 수정할 권한이 없습니다. (소유자만 가능)");
         }
 

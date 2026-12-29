@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.service;
 
+import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.user.entity.Users;
@@ -21,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 홈의 "다가오는 경기": 내 모든 팀에서 경기 일시가 (현재 + 1시간) 이후인 것 중 가장 빠른 것.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
-@Import(FormationService.class)
+@Import({FormationService.class, TeamAccess.class})
 class UpcomingFormationTest {
 
     private static final Instant NOW = Instant.parse("2026-12-26T10:00:00Z");
