@@ -31,7 +31,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.ArrayList;
@@ -217,20 +216,18 @@ public class FormationService {
     }
 
     /**
-     * "다가오는 경기"는 경기 일시가 현재 시각보다 이 시간 이후인 경기 중 가장 빠른 것이다.
-     * 곧 시작하는 경기(1시간 이내)와 진행 중인 경기는 빠지고 다음 경기가 나온다.
+     * 로그인한 사용자의 모든 팀에서 가장 가까운 경기 하나. 없으면 빈 값.
+     * 경기 일시가 현재 시각 이후인 경기 중 가장 빠른 것이다. 곧 시작하는 경기도 나오고, 시작 시각이 지나면 다음 경기가 나온다.
+     * 목록의 경기 날짜순(sort=matchAt)에서 "다가오는 경기"를 나누는 기준과 같다.
      * 바꾸면 Swagger 설명(FormationController#getUpcomingFormation)도 함께 고친다.
      */
-    static final Duration UPCOMING_MIN_LEAD = Duration.ofHours(1);
-
-    /** 로그인한 사용자의 모든 팀에서 가장 가까운 경기 하나. 없으면 빈 값. */
     @Transactional(readOnly = true)
     public Optional<Formation> getUpcomingFormation(UUID ownerId) {
         return getUpcomingFormation(ownerId, Instant.now());
     }
 
     Optional<Formation> getUpcomingFormation(UUID ownerId, Instant now) {
-        return formationRepository.findUpcoming(ownerId, now.plus(UPCOMING_MIN_LEAD), PageRequest.of(0, 1))
+        return formationRepository.findUpcoming(ownerId, now, PageRequest.of(0, 1))
                 .stream().findFirst();
     }
 

@@ -19,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 홈의 "다가오는 경기": 내 모든 팀에서 경기 일시가 (현재 + 1시간) 이후인 것 중 가장 빠른 것.
+ * 홈의 "다가오는 경기": 내 모든 팀에서 경기 일시가 현재 시각 이후인 것 중 가장 빠른 것.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Import({FormationService.class, TeamAccess.class})
@@ -72,20 +72,27 @@ class UpcomingFormationTest {
     }
 
     @Test
-    void skipsMatchesStartingWithinOneHour() {
-        formation(me, teamA, "진행 중 (30분 전 시작)", NOW.minus(Duration.ofMinutes(30)));
-        formation(me, teamA, "59분 뒤", NOW.plus(Duration.ofMinutes(59)));
-        formation(me, teamA, "정확히 1시간 뒤", NOW.plus(Duration.ofHours(1)));
+    void includesMatchStartingSoonButNotOneAlreadyStarted() {
+        formation(me, teamA, "진행 중 (1분 전 시작)", NOW.minus(Duration.ofMinutes(1)));
+        formation(me, teamA, "10분 뒤", NOW.plus(Duration.ofMinutes(10)));
         formation(me, teamA, "내일", NOW.plus(Duration.ofDays(1)));
 
-        assertThat(upcoming(me.getUserId())).map(Formation::getName).contains("정확히 1시간 뒤");
+        assertThat(upcoming(me.getUserId())).map(Formation::getName).contains("10분 뒤");
+    }
+
+    @Test
+    void matchStartingExactlyNowIsStillUpcoming() {
+        formation(me, teamA, "지금 시작", NOW);
+        formation(me, teamA, "내일", NOW.plus(Duration.ofDays(1)));
+
+        assertThat(upcoming(me.getUserId())).map(Formation::getName).contains("지금 시작");
     }
 
     @Test
     void emptyWhenNoUpcomingMatch() {
         formation(me, teamA, "일정 없음", null);
         formation(me, teamA, "지난 경기", NOW.minus(Duration.ofDays(1)));
-        formation(me, teamA, "30분 뒤 (1시간 이내)", NOW.plus(Duration.ofMinutes(30)));
+        formation(me, teamA, "진행 중 (1분 전 시작)", NOW.minus(Duration.ofMinutes(1)));
         formation(other, othersTeam, "남의 경기", NOW.plus(Duration.ofDays(1)));
 
         assertThat(upcoming(me.getUserId())).isEmpty();
