@@ -14,7 +14,7 @@ public class LoginResponse {
     private String refreshToken;
     private UUID userId;
     private String username;
-    private String email; // email 필드 추가
+    private String email;
 
     public LoginResponse(String accessToken, String refreshToken, UUID userId, String username, String email) {
         this.accessToken = accessToken;

@@ -27,9 +27,7 @@ public interface FormationPlayerRepository extends JpaRepository<FormationPlayer
     int deleteByPlayerIds(@Param("playerIds") Collection<Long> playerIds);
 
     /**
-     * [Fetch Join 적용]
-     * 특정 포메이션에 속한 모든 선수 배치 정보를 가져올 때, 연관된 Player 엔티티를 함께 조회합니다.
-     * 이를 통해 N+1 쿼리 문제를 해결하고, LazyInitializationException을 방지합니다.
+     * 포메이션의 선수 배치를 선수와 함께 조회한다 (배치마다 선수를 따로 조회하지 않는다).
      * @param formationId 조회할 포메이션의 ID
      * @return Player 정보가 포함된 FormationPlayer 목록
      */

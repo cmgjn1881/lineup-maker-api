@@ -1,5 +1,6 @@
 package com.lineupmaker.player.controller;
 
+import com.lineupmaker.common.auth.CurrentUserId;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.player.dto.PlayerCreateRequest;
 import com.lineupmaker.player.dto.PlayerResponse;
@@ -17,8 +18,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -59,9 +58,7 @@ public class PlayerController {
     public ResponseEntity<PlayerResponse> createPlayer(
             @Parameter(description = "선수를 추가할 팀의 ID") @PathVariable Long teamId,
             @RequestBody PlayerCreateRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID currentOwnerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID currentOwnerId) {
         Player newPlayer = playerService.createPlayer(teamId, request, currentOwnerId);
         return ResponseEntity.status(HttpStatus.CREATED).body(new PlayerResponse(newPlayer));
     }
@@ -78,8 +75,7 @@ public class PlayerController {
     @GetMapping
     public ResponseEntity<List<PlayerResponse>> getPlayers(
             @Parameter(description = "선수 목록을 조회할 팀의 ID") @PathVariable Long teamId,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         List<Player> players = playerService.getPlayersByTeamId(teamId, ownerId);
         List<PlayerResponse> response = players.stream()
                 .map(PlayerResponse::new)
@@ -104,9 +100,7 @@ public class PlayerController {
     public ResponseEntity<PlayerResponse> updatePlayer(
             @Parameter(description = "수정할 선수의 ID") @PathVariable Long playerId,
             @RequestBody PlayerUpdateRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         Player updatedPlayer = playerService.updatePlayer(playerId, request, ownerId);
         return ResponseEntity.ok(new PlayerResponse(updatedPlayer));
     }
@@ -133,9 +127,7 @@ public class PlayerController {
     public ResponseEntity<Void> deletePlayers(
             @Parameter(description = "선수가 속한 팀의 ID") @PathVariable Long teamId,
             @Parameter(description = "삭제할 선수 ID 목록", example = "12,13") @RequestParam(required = false) List<Long> ids,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         playerService.deletePlayers(teamId, ids, ownerId);
         return ResponseEntity.noContent().build();
     }
@@ -153,9 +145,7 @@ public class PlayerController {
     public ResponseEntity<Void> deletePlayer(
             @Parameter(description = "선수가 속한 팀의 ID") @PathVariable Long teamId,
             @Parameter(description = "삭제할 선수의 ID") @PathVariable Long playerId,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         playerService.deletePlayer(teamId, playerId, ownerId);
         return ResponseEntity.noContent().build();
     }

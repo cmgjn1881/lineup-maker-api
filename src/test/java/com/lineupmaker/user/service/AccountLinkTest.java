@@ -74,7 +74,7 @@ class AccountLinkTest {
         // 테스트 트랜잭션 안에서 그대로 실행된다 (REQUIRED)
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         SocialIdentityService identities = new SocialIdentityService(identityRepository, userRepository);
-        userService = new UserService(userRepository, null,
+        userService = new UserService(userRepository,
                 new JwtTokenProvider(Base64.getEncoder().encodeToString(new byte[64]), 3600, 604800),
                 refreshTokenRepository, redisTemplate, null, tokenVerifier, identities, identityRepository, tx);
         linkService = new AccountLinkService(tokenVerifier, identities, userRepository, identityRepository,
@@ -335,9 +335,9 @@ class AccountLinkTest {
     @Test
     void withdrawalUnlinksKakaoEvenWhenLinkedAccountUsesGoogle() {
         UUID me = login(GOOGLE).getUserId();
-        assertThat(userService.prepareWithdrawal(me, null)).isNull();
+        assertThat(userService.prepareWithdrawal(me)).isNull();
 
         link(me, KAKAO);
-        assertThat(userService.prepareWithdrawal(me, null)).isEqualTo("k-1");
+        assertThat(userService.prepareWithdrawal(me)).isEqualTo("k-1");
     }
 }

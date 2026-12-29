@@ -1,5 +1,6 @@
 package com.lineupmaker.team.controller;
 
+import com.lineupmaker.common.auth.CurrentUserId;
 import com.lineupmaker.team.dto.TeamCreateRequest;
 import com.lineupmaker.team.dto.TeamResponse;
 import com.lineupmaker.team.dto.TeamUpdateRequest;
@@ -16,8 +17,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -48,23 +47,19 @@ public class TeamController {
     @PostMapping
     public ResponseEntity<TeamResponse> createTeam(
             @RequestBody TeamCreateRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         Team newTeam = teamService.createTeam(request, ownerId);
         return ResponseEntity.status(HttpStatus.CREATED).body(new TeamResponse(newTeam));
     }
 
-    @Operation(summary = "내 팀 목록 조회", description = "현재 로그인한 사용자가 소유한 모든 팀 목록을 조회합니다.")
+    @Operation(summary = "내 팀 목록 조회", description = "현재 로그인한 사용자가 소유한 모든 팀 목록을 최근 만든 순으로 조회합니다. "
+            + "정렬 옵션은 없습니다(예전의 `sort` 값은 보내도 무시합니다).")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     public ResponseEntity<List<TeamResponse>> getMyTeams(
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails,
-            @Parameter(description = "정렬 기준 (예: 'createdAt' - 최신순, 'name' - 이름순)")
-            @RequestParam(required = false) String sort) {
+            @CurrentUserId UUID ownerId) {
 
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
-        List<Team> teams = teamService.getTeamsByOwner(ownerId, sort);
+        List<Team> teams = teamService.getTeamsByOwner(ownerId);
         List<TeamResponse> responses = teams.stream()
                 .map(TeamResponse::new)
                 .collect(Collectors.toList());
@@ -77,9 +72,7 @@ public class TeamController {
     public ResponseEntity<TeamResponse> updateTeam(
             @Parameter(description = "수정할 팀의 ID") @PathVariable Long teamId,
             @RequestBody TeamUpdateRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         Team updatedTeam = teamService.updateTeam(teamId, request, ownerId);
         return ResponseEntity.ok(new TeamResponse(updatedTeam));
     }
@@ -89,9 +82,7 @@ public class TeamController {
     @DeleteMapping("/{teamId}")
     public ResponseEntity<Void> deleteTeam(
             @Parameter(description = "삭제할 팀의 ID") @PathVariable Long teamId,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         teamService.deleteTeam(teamId, ownerId);
         return ResponseEntity.noContent().build();
     }

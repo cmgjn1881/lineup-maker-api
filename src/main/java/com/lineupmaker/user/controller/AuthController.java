@@ -1,5 +1,6 @@
 package com.lineupmaker.user.controller;
 
+import com.lineupmaker.common.auth.CurrentUserId;
 import com.lineupmaker.user.dto.*;
 import com.lineupmaker.user.service.AccountLinkService;
 import com.lineupmaker.user.service.UserService;
@@ -15,8 +16,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,22 +29,6 @@ public class AuthController {
 
     private final UserService userService;
     private final AccountLinkService accountLinkService;
-
-    // [비활성화] 서비스는 카카오 로그인만 허용한다. 이메일 회원가입/로그인 엔드포인트는 막아 둔다.
-    // 다시 열려면 아래 두 메서드와 SecurityConfig의 permitAll 경로 주석을 함께 해제한다.
-//    @Operation(summary = "회원가입")
-//    @PostMapping("/signup")
-//    public ResponseEntity<String> signup(@RequestBody SignUpRequest request) {
-//        userService.signup(request);
-//        return ResponseEntity.ok("회원가입이 성공적으로 완료되었습니다.");
-//    }
-//
-//    @Operation(summary = "로그인")
-//    @PostMapping("/login")
-//    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
-//        LoginResponse response = userService.login(request);
-//        return ResponseEntity.ok(response);
-//    }
 
     @Operation(summary = "소셜 로그인 (카카오·구글)",
             description = "카카오는 `{\"provider\":\"kakao\",\"accessToken\":\"...\"}`, "
@@ -73,8 +56,7 @@ public class AuthController {
     @Operation(summary = "내 정보 조회", description = "identities에 연결된 로그인 수단(카카오·구글)과 각 수단의 이메일이 연결한 순서로 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/info")
-    public ResponseEntity<InfoResponse> getUserInfo(@Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-        UUID userId = UUID.fromString(userDetails.getUsername());
+    public ResponseEntity<InfoResponse> getUserInfo(@CurrentUserId UUID userId) {
         return ResponseEntity.ok(userService.getInfo(userId));
     }
 
@@ -101,9 +83,9 @@ public class AuthController {
                     }))
     })
     @PostMapping("/link")
-    public ResponseEntity<?> link(@Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails,
+    public ResponseEntity<?> link(@CurrentUserId UUID userId,
                                   @RequestBody SocialLoginRequest request) {
-        AccountLinkService.LinkResult result = accountLinkService.link(UUID.fromString(userDetails.getUsername()), request);
+        AccountLinkService.LinkResult result = accountLinkService.link(userId, request);
         if (result.mergeRequired() != null) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(result.mergeRequired());
         }
@@ -127,9 +109,9 @@ public class AuthController {
                     }))
     })
     @PostMapping("/link/merge")
-    public ResponseEntity<LinkResponse> merge(@Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails,
+    public ResponseEntity<LinkResponse> merge(@CurrentUserId UUID userId,
                                               @RequestBody MergeRequest request) {
-        return ResponseEntity.ok(accountLinkService.merge(UUID.fromString(userDetails.getUsername()), request));
+        return ResponseEntity.ok(accountLinkService.merge(userId, request));
     }
 
     @Operation(summary = "토큰 갱신 (Access & Refresh)", description = "유효한 Refresh Token을 사용하여 새로운 Access Token과 Refresh Token을 모두 재발급받습니다. "
@@ -170,12 +152,8 @@ public class AuthController {
     @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/withdraw")
     public ResponseEntity<Void> withdraw(
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails,
-            @RequestBody(required = false) WithdrawRequest request) {
-
-        UUID userId = UUID.fromString(userDetails.getUsername());
-        String password = (request != null) ? request.getPassword() : null;
-        userService.withdraw(userId, password);
+            @CurrentUserId UUID userId) {
+        userService.withdraw(userId);
         return ResponseEntity.noContent().build();
     }
 }

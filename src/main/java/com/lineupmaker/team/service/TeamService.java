@@ -13,7 +13,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +26,8 @@ public class TeamService {
     public static final int MAX_TEAMS_PER_USER = 2;
     // DB 컬럼 team.name VARCHAR(100)과 같은 길이
     static final int MAX_NAME_LENGTH = 100;
+    // 같은 시각에 만든 팀이 있어도 순서가 바뀌지 않도록 teamId로 한 번 더 정렬한다
+    static final Sort TEAM_ORDER = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("teamId"));
 
     /**
      * 새 팀을 만들 수 있는지 확인한다. 제한은 생성할 때만 검사하므로 기존 팀의 조회·수정에는 영향이 없다.
@@ -64,16 +65,9 @@ public class TeamService {
         return teamRepository.save(newTeam);
     }
 
-    public List<Team> getTeamsByOwner(UUID ownerId, String sort) {
-        Sort sorting = Sort.unsorted();
-        if (StringUtils.hasText(sort)) {
-            if ("createdAt".equalsIgnoreCase(sort)) {
-                sorting = Sort.by(Sort.Direction.DESC, "createdAt");
-            } else if ("name".equalsIgnoreCase(sort)) {
-                sorting = Sort.by(Sort.Direction.ASC, "name");
-            }
-        }
-        return teamRepository.findByOwner_UserId(ownerId, sorting);
+    /** 내 팀 목록. 최근 만든 팀이 먼저 온다 (정렬 옵션은 없다). */
+    public List<Team> getTeamsByOwner(UUID ownerId) {
+        return teamRepository.findByOwner_UserId(ownerId, TEAM_ORDER);
     }
 
     @Transactional
