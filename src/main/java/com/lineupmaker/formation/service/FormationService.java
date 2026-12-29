@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.service;
 
+import com.lineupmaker.common.request.LegacySort;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
@@ -185,15 +186,7 @@ public class FormationService {
     }
 
     public List<Formation> getFormationsByOwner(UUID userId, Long teamId, String sort) {
-        Sort sorting = Sort.unsorted();
-        if (StringUtils.hasText(sort)) {
-            if ("createdAt".equalsIgnoreCase(sort)) {
-                sorting = Sort.by(Sort.Direction.DESC, "createdAt");
-            } else if ("name".equalsIgnoreCase(sort)) {
-                sorting = Sort.by(Sort.Direction.ASC, "name");
-            }
-        }
-        return formationRepository.findByUser_UserIdAndTeam_TeamId(userId, teamId, sorting);
+        return formationRepository.findByUser_UserIdAndTeam_TeamId(userId, teamId, LegacySort.of(sort));
     }
 
     static final int DEFAULT_PAGE_SIZE = 10;

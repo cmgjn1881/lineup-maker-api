@@ -1,5 +1,6 @@
 package com.lineupmaker.team.service;
 
+import com.lineupmaker.common.request.LegacySort;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.team.dto.TeamCreateRequest;
 import com.lineupmaker.team.dto.TeamUpdateRequest;
@@ -8,12 +9,10 @@ import com.lineupmaker.team.repository.TeamRepository;
 import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -65,15 +64,7 @@ public class TeamService {
     }
 
     public List<Team> getTeamsByOwner(UUID ownerId, String sort) {
-        Sort sorting = Sort.unsorted();
-        if (StringUtils.hasText(sort)) {
-            if ("createdAt".equalsIgnoreCase(sort)) {
-                sorting = Sort.by(Sort.Direction.DESC, "createdAt");
-            } else if ("name".equalsIgnoreCase(sort)) {
-                sorting = Sort.by(Sort.Direction.ASC, "name");
-            }
-        }
-        return teamRepository.findByOwner_UserId(ownerId, sorting);
+        return teamRepository.findByOwner_UserId(ownerId, LegacySort.of(sort));
     }
 
     @Transactional

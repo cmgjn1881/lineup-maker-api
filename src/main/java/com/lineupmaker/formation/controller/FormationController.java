@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.controller;
 
+import com.lineupmaker.common.auth.CurrentUserId;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationListResponse;
@@ -21,8 +22,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -62,9 +61,7 @@ public class FormationController {
     @PostMapping
     public ResponseEntity<Long> createFormation(
             @RequestBody FormationCreateRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID currentUserId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID currentUserId) {
         Formation formation = formationService.createFormation(request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED).body(formation.getFormationId());
     }
@@ -92,9 +89,7 @@ public class FormationController {
             @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기 (1~50)", example = "10") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "정렬 기준: updatedAt(기본) / createdAt / name") @RequestParam(required = false) String sort,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         Page<Formation> result = formationService.getFormationPage(ownerId, teamId, sort, page, size);
         return ResponseEntity.ok(new FormationPageResponse(
                 toListResponses(result.getContent()), page, size, result.hasNext(), result.getTotalElements()));
@@ -113,9 +108,7 @@ public class FormationController {
     })
     @GetMapping("/upcoming")
     public ResponseEntity<FormationUpcomingResponse> getUpcomingFormation(
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID ownerId) {
         return formationService.getUpcomingFormation(ownerId)
                 .map(formation -> {
                     List<Formation> one = List.of(formation);
@@ -140,11 +133,10 @@ public class FormationController {
     @GetMapping
     public ResponseEntity<List<FormationListResponse>> getFormations(
             @Parameter(description = "포메이션을 조회할 팀의 ID") @RequestParam Long teamId,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails,
+            @CurrentUserId UUID ownerId,
             @Parameter(description = "정렬 기준 (예: 'createdAt' - 최신순, 'name' - 이름순)")
             @RequestParam(required = false) String sort) {
 
-        UUID ownerId = UUID.fromString(userDetails.getUsername());
         List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
         return ResponseEntity.ok(toListResponses(formations));
     }
@@ -166,9 +158,7 @@ public class FormationController {
     @GetMapping("/{formationId}")
     public ResponseEntity<FormationResponse> getFormation(
             @Parameter(description = "조회할 포메이션의 ID") @PathVariable Long formationId,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID currentUserId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID currentUserId) {
         return ResponseEntity.ok(formationService.getFormationDetails(formationId, currentUserId));
     }
 
@@ -191,9 +181,7 @@ public class FormationController {
     public ResponseEntity<Long> updateFormation(
             @Parameter(description = "수정할 포메이션의 ID") @PathVariable Long formationId,
             @RequestBody FormationCreateRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID currentUserId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID currentUserId) {
         Formation formation = formationService.updateFormation(formationId, request, currentUserId);
         return ResponseEntity.ok(formation.getFormationId());
     }
@@ -219,9 +207,7 @@ public class FormationController {
     @DeleteMapping
     public ResponseEntity<Void> deleteFormations(
             @Parameter(description = "삭제할 포메이션 ID 목록", example = "5,7,9") @RequestParam(required = false) List<Long> ids,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID currentUserId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID currentUserId) {
         formationService.deleteFormations(ids, currentUserId);
         return ResponseEntity.noContent().build();
     }
@@ -238,9 +224,7 @@ public class FormationController {
     @DeleteMapping("/{formationId}")
     public ResponseEntity<Void> deleteFormation(
             @Parameter(description = "삭제할 포메이션의 ID") @PathVariable Long formationId,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails) {
-
-        UUID currentUserId = UUID.fromString(userDetails.getUsername());
+            @CurrentUserId UUID currentUserId) {
         formationService.deleteFormation(formationId, currentUserId);
         return ResponseEntity.noContent().build();
     }
