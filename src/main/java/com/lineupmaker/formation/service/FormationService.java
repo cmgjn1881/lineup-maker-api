@@ -85,7 +85,7 @@ public class FormationService {
 
     private final FormationRepository formationRepository;
     private final FormationPlayerRepository placementRepository;
-    private final FormationQuarterRefereeRepository quarterRefereeRepository; // Repository 추가
+    private final FormationQuarterRefereeRepository quarterRefereeRepository;
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
     private final PlayerRepository playerRepository;
@@ -96,14 +96,14 @@ public class FormationService {
         validateTexts(request, true);
         validateReferees(request.getReferees());
 
-        Users user = userRepository.findById(currentUserId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
         Team team = teamRepository.findById(request.getTeamId())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다."));
 
         if (!teamAccess.canEdit(team, currentUserId)) {
             throw new IllegalArgumentException("이 팀에 대한 포메이션을 생성할 권한이 없습니다.");
         }
+        // 편집 권한이 있으면 사용자가 존재하므로 조회 없이 참조만 쓴다 (작성자 FK에만 쓰인다)
+        Users user = userRepository.getReferenceById(currentUserId);
 
         long currentFormationCount = formationRepository.countByTeamTeamId(request.getTeamId());
         if (currentFormationCount >= MAX_FORMATIONS_PER_TEAM) {
@@ -142,11 +142,7 @@ public class FormationService {
                 .map(FormationPlayerResponse::new)
                 .collect(Collectors.toList());
 
-        // Formation 엔티티에 quarterReferees가 FetchType.LAZY로 로드되므로,
-        // DTO 생성자에서 접근하기 전에 명시적으로 초기화해주는 것이 안전합니다.
-        // (실제로는 DTO 생성자 내에서 접근 시 프록시가 초기화되지만, 명시하는 것이 좋음)
-        formation.getQuarterReferees().size(); // 프록시 초기화
-
+        // 심판 정보(quarterReferees)는 LAZY지만 트랜잭션 안에서 DTO를 만들므로 이때 읽힌다
         return new FormationResponse(formation, placementResponses);
     }
 
@@ -340,19 +336,21 @@ public class FormationService {
         placementRepository.saveAll(placements);
     }
 
-    // 심판 정보 저장을 위한 헬퍼 메소드
+    /** 쿼터별 심판 이름을 저장한다. 이름이 비어 있는 쿼터는 저장하지 않는다. */
     private void saveQuarterReferees(Formation formation, Map<Integer, String> referees) {
-        if (referees != null && !referees.isEmpty()) {
-            referees.forEach((quarter, refereeName) -> {
-                if (StringUtils.hasText(refereeName)) { // 심판 이름이 있는 경우에만 저장
-                    FormationQuarterReferee fqr = FormationQuarterReferee.builder()
-                            .formation(formation)
-                            .quarter(quarter)
-                            .refereeName(refereeName)
-                            .build();
-                    quarterRefereeRepository.save(fqr);
-                }
-            });
+        if (referees == null || referees.isEmpty()) {
+            return;
         }
+        List<FormationQuarterReferee> rows = new ArrayList<>(referees.size());
+        referees.forEach((quarter, refereeName) -> {
+            if (StringUtils.hasText(refereeName)) {
+                rows.add(FormationQuarterReferee.builder()
+                        .formation(formation)
+                        .quarter(quarter)
+                        .refereeName(refereeName)
+                        .build());
+            }
+        });
+        quarterRefereeRepository.saveAll(rows);
     }
 }

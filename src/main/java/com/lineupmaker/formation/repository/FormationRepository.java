@@ -44,11 +44,7 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
 
     long countByTeamTeamId(Long teamId);
 
-    /**
-     * [Fetch Join 적용]
-     * ID로 포메이션을 조회할 때, 연관된 User와 Team 엔티티를 함께 조회합니다.
-     * LazyInitializationException을 방지합니다.
-     */
+    /** 포메이션을 작성자·팀과 함께 조회한다 (권한 확인에 팀 주인이 필요하다). */
     @Query("SELECT f FROM Formation f JOIN FETCH f.user JOIN FETCH f.team WHERE f.formationId = :id")
     Optional<Formation> findByIdWithUserAndTeam(@Param("id") Long id);
 

@@ -30,7 +30,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // 토큰 검증이 필요 없는 경로를 지정합니다.
         return path.startsWith("/api/auth/refresh") ||
                 path.startsWith("/api/auth/logout") ||
-                // ✨ [수정] Swagger UI 관련 경로들을 JWT 필터에서 제외
+                // Swagger UI
                 path.startsWith("/v3/api-docs") ||
                 path.startsWith("/swagger-resources") ||
                 path.equals("/swagger-ui.html") ||

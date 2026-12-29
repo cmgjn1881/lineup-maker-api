@@ -109,7 +109,7 @@ public class UserService {
                 .refreshToken(refreshTokenValue)
                 .userId(user.getUserId())
                 .username(user.getUsername())
-                .email(user.getEmail()) // email 정보 추가
+                .email(user.getEmail())
                 .build();
     }
 

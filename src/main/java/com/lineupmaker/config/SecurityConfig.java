@@ -33,7 +33,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/favicon.ico",
-                                // [수정] Render 내부 헬스 체크 경로 추가
+                                // Render 내부 헬스 체크
                                 "/internal-healthz",
                                 // 외부 헬스 체크 경로
                                 "/healthz",

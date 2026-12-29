@@ -30,7 +30,7 @@ public class Users {
     private String username;
 
     @Column(name = "status", nullable = false, length = 20)
-    private String status = "ACTIVE"; // ✨ [추가] 사용자 상태 필드
+    private String status = "ACTIVE";
 
     @Column(name = "is_verified", nullable = false)
     private Boolean isVerified = false;
@@ -50,7 +50,7 @@ public class Users {
         this.email = email;
         this.password = password;
         this.username = username;
-        this.status = status != null ? status : "ACTIVE"; // ✨ [수정] Builder에 status 추가
+        this.status = status != null ? status : "ACTIVE";
         this.provider = provider != null ? provider : "local";
         this.providerId = providerId;
         this.isVerified = isVerified != null ? isVerified : false;
@@ -65,11 +65,7 @@ public class Users {
         this.email = newEmail;
     }
 
-    public void completeVerification() {
-        this.isVerified = true;
-    }
-
-    // ✨ [추가] 활성 상태로 변경하는 메서드 (재활성화 시)
+    /** 탈퇴(WITHDRAWN) 상태였던 계정을 다시 쓸 때 */
     public void activate() {
         this.status = "ACTIVE";
     }
