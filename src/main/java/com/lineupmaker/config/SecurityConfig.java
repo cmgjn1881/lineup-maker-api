@@ -9,19 +9,12 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
 
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -45,9 +38,6 @@ public class SecurityConfig {
                                 // 외부 헬스 체크 경로
                                 "/healthz",
                                 // 인증 관련 경로
-                                // [비활성화] 이메일 회원가입/로그인은 막아 둔다 (카카오 로그인만 허용). AuthController 참고.
-                                // "/api/auth/signup",
-                                // "/api/auth/login",
                                 "/api/auth/social-login",
                                 "/api/auth/refresh",
                                 "/api/auth/logout",

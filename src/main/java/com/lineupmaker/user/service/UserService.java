@@ -12,7 +12,6 @@ import com.lineupmaker.user.repository.UserRepository;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +27,6 @@ import java.util.concurrent.TimeUnit;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
     private final RefreshTokenRepository refreshTokenRepository;
     private final RedisTemplate<String, Object> redisTemplate;
@@ -37,45 +35,6 @@ public class UserService {
     private final SocialIdentityService socialIdentityService;
     private final UserIdentityRepository identityRepository;
     private final TransactionTemplate transactionTemplate;
-
-    @Transactional
-    public void signup(SignUpRequest request) {
-        userRepository.findByEmail(request.getEmail()).ifPresentOrElse(
-                existingUser -> {
-                    if ("WITHDRAWN".equals(existingUser.getStatus())) {
-                        existingUser.activate();
-                        existingUser.updatePassword(passwordEncoder.encode(request.getPassword()));
-                        existingUser.updateUsername(request.getUsername());
-                        userRepository.save(existingUser);
-                    } else {
-                        throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
-                    }
-                },
-                () -> {
-                    Users newUser = Users.builder()
-                            .userId(UUID.randomUUID())
-                            .email(request.getEmail())
-                            .password(passwordEncoder.encode(request.getPassword()))
-                            .username(request.getUsername())
-                            .provider("local")
-                            .isVerified(true)
-                            .build();
-                    userRepository.saveAndFlush(newUser);
-                }
-        );
-    }
-
-    @Transactional
-    public LoginResponse login(LoginRequest request) {
-        Users user = userRepository.findByEmailAndStatus(request.getEmail(), "ACTIVE")
-                .orElseThrow(() -> new IllegalArgumentException("이메일을 찾을 수 없거나 비활성화된 계정입니다."));
-
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
-        }
-
-        return createAndSaveTokens(user);
-    }
 
     /**
      * 소셜 로그인 (카카오·구글). 계정은 로그인 수단(user_identity)으로 찾는다.
@@ -220,8 +179,8 @@ public class UserService {
      * (같은 클래스의 @Transactional 메서드를 직접 부르면 적용되지 않으므로 TransactionTemplate을 쓴다)
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void withdraw(UUID userId, String password) {
-        String providerId = transactionTemplate.execute(status -> prepareWithdrawal(userId, password));
+    public void withdraw(UUID userId) {
+        String providerId = transactionTemplate.execute(status -> prepareWithdrawal(userId));
 
         if (providerId != null) {
             kakaoApiService.unlinkUserWithAdminKey(providerId);
@@ -231,7 +190,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public String prepareWithdrawal(UUID userId, String password) {
+    public String prepareWithdrawal(UUID userId) {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
@@ -241,13 +200,7 @@ public class UserService {
                 .map(UserIdentity::getProviderId)
                 .findFirst()
                 .orElse(null);
-        if (kakaoId != null) {
-            return kakaoId;
-        }
-        if (user.getPassword() != null && !passwordEncoder.matches(password, user.getPassword())) {
-            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
-        }
-        return null;
+        return kakaoId;
     }
 
     @Transactional

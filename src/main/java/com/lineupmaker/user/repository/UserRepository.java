@@ -12,12 +12,6 @@ import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<Users, UUID> {
 
-    // 이메일로 ACTIVE 상태의 사용자 조회
-    Optional<Users> findByEmailAndStatus(String email, String status);
-
-    // 이메일 중복 확인을 위해 모든 상태의 사용자 조회
-    Optional<Users> findByEmail(String email);
-
     // 소셜 로그인을 위해 모든 상태의 사용자 조회 (탈퇴 후 재활성화 고려)
     Optional<Users> findByProviderAndProviderId(String provider, String providerId);
 
