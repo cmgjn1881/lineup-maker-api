@@ -242,7 +242,8 @@ public class FormationService {
                         FormationThumbnailRow::getFormationId,
                         Collectors.mapping(
                                 row -> new FormationThumbnailPoint(
-                                        row.getCoordX(), row.getCoordY(), row.getBackNumber(), row.getPosition()),
+                                        row.getCoordX(), row.getCoordY(), row.getBackNumber(), row.getPosition(),
+                                        row.getGuest()),
                                 Collectors.toList())));
     }
 

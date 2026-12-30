@@ -60,6 +60,27 @@ class FormationPlayerRepositoryTest {
     }
 
     @Test
+    void findFirstQuarterPointsByFormationIds_tellsGuestsApart() {
+        Users user = em.persist(Users.builder().username("tester").build());
+        Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
+        Player regular = em.persist(Player.builder().team(team).name("가").position("GK").backNumber(1).build());
+        Player guest = em.persist(Player.builder().team(team).name("나").position("MF").guest(true).build());
+        Formation formation = em.persist(Formation.builder().user(user).team(team).name("A").build());
+        em.persist(FormationPlayer.builder().formation(formation).player(regular).quarter(1).coordX(500).coordY(900).build());
+        em.persist(FormationPlayer.builder().formation(formation).player(guest).quarter(1).coordX(250).coordY(500).build());
+        em.flush();
+        em.clear();
+
+        List<FormationThumbnailRow> rows = repository.findFirstQuarterPointsByFormationIds(
+                List.of(formation.getFormationId()));
+
+        assertThat(rows).extracting(FormationThumbnailRow::getPosition, FormationThumbnailRow::getGuest)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("GK", false),
+                        org.assertj.core.groups.Tuple.tuple("MF", true));
+    }
+
+    @Test
     void countFilledQuartersByFormationIds_countsDistinctQuartersPerFormation() {
         Users user = em.persist(Users.builder().username("tester").build());
         Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
