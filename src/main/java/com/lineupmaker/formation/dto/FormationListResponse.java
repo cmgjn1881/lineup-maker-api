@@ -24,7 +24,7 @@ public class FormationListResponse {
     private final Instant updatedAt;
 
     /** 1쿼터 선수 위치. 목록 화면의 미니 피치 썸네일에 사용합니다. 배치가 없으면 빈 목록입니다. */
-    @Schema(description = "1쿼터 선수 위치와 등번호·포지션. 미니 피치 썸네일에 사용합니다. 1쿼터 배치가 없으면 빈 목록입니다.")
+    @Schema(description = "1쿼터 선수 위치와 등번호·포지션·용병 여부. 미니 피치 썸네일에 사용합니다. 1쿼터 배치가 없으면 빈 목록입니다.")
     private final List<FormationThumbnailPoint> thumbnail;
 
     /** 선수가 한 명 이상 배치된 쿼터 수 (0~4). 목록의 "N/4쿼터 작성" 표시에 사용합니다. */

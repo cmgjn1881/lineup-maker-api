@@ -13,4 +13,7 @@ public interface FormationThumbnailRow {
 
     /** GK 셔츠 색 구분용 포지션 */
     String getPosition();
+
+    /** 용병 여부 */
+    boolean getGuest();
 }
