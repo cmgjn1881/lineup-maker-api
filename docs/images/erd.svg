@@ -48,7 +48,7 @@
 <text x="590" y="102" font-size="11" fill="#7a5600" font-weight="700" text-anchor="middle">PK</text>
 <text x="374" y="129" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">username</text>
 <text x="374" y="156" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">email</text>
-<text x="374" y="183" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">status</text>
+<text x="374" y="183" font-size="13.5" fill="#17231c" font-weight="400" text-anchor="start">created_at</text>
 <rect x="690" y="40" width="260" height="160" rx="12" fill="#fff" stroke="#cbd6cf" stroke-width="1.5"/>
 <path d="M690 80V52a12 12 0 0 1 12-12h236a12 12 0 0 1 12 12v28z" fill="#1f7a4d"/>
 <text x="704" y="66" font-size="14" fill="#fff" font-weight="700" text-anchor="start">team</text>
