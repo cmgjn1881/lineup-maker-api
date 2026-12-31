@@ -13,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 class FormationPlayerRepositoryTest {
@@ -24,7 +25,7 @@ class FormationPlayerRepositoryTest {
     private FormationPlayerRepository repository;
 
     @Test
-    void findFirstQuarterPointsByFormationIds_returnsOnlyFirstQuarterOfRequestedFormations() {
+    void findListRowsByFormationIds_returnsAllQuartersOfRequestedFormationsOnly() {
         Users user = em.persist(Users.builder().username("tester").build());
         Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
         Player p1 = em.persist(Player.builder().team(team).name("가").position("GK").backNumber(1).build());
@@ -42,25 +43,24 @@ class FormationPlayerRepositoryTest {
         em.flush();
         em.clear();
 
-        List<FormationThumbnailRow> rows = repository.findFirstQuarterPointsByFormationIds(
+        List<FormationListRow> rows = repository.findListRowsByFormationIds(
                 List.of(a.getFormationId(), b.getFormationId()));
 
-        assertThat(rows).hasSize(3);
-        assertThat(rows).extracting(FormationThumbnailRow::getFormationId)
+        // 요청한 포메이션의 모든 쿼터 (A 3줄 + B 1줄), 요청하지 않은 C는 없다
+        assertThat(rows).hasSize(4);
+        assertThat(rows).extracting(FormationListRow::getFormationId)
                 .containsOnly(a.getFormationId(), b.getFormationId());
         assertThat(rows).filteredOn(r -> r.getFormationId().equals(a.getFormationId()))
-                .extracting(FormationThumbnailRow::getCoordY)
-                .containsExactlyInAnyOrder(900, 150);
+                .extracting(FormationListRow::getQuarter, FormationListRow::getCoordY)
+                .containsExactlyInAnyOrder(tuple(1, 900), tuple(1, 150), tuple(2, 150));
         // 썸네일 셔츠에 그릴 등번호와 GK 구분용 포지션
-        assertThat(rows).filteredOn(r -> r.getFormationId().equals(a.getFormationId()))
-                .extracting(FormationThumbnailRow::getBackNumber, FormationThumbnailRow::getPosition)
-                .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(1, "GK"),
-                        org.assertj.core.groups.Tuple.tuple(9, "FW"));
+        assertThat(rows).filteredOn(r -> r.getFormationId().equals(a.getFormationId()) && r.getQuarter() == 1)
+                .extracting(FormationListRow::getBackNumber, FormationListRow::getPosition)
+                .containsExactlyInAnyOrder(tuple(1, "GK"), tuple(9, "FW"));
     }
 
     @Test
-    void findFirstQuarterPointsByFormationIds_tellsGuestsApart() {
+    void findListRowsByFormationIds_tellsGuestsApart() {
         Users user = em.persist(Users.builder().username("tester").build());
         Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
         Player regular = em.persist(Player.builder().team(team).name("가").position("GK").backNumber(1).build());
@@ -71,40 +71,10 @@ class FormationPlayerRepositoryTest {
         em.flush();
         em.clear();
 
-        List<FormationThumbnailRow> rows = repository.findFirstQuarterPointsByFormationIds(
-                List.of(formation.getFormationId()));
+        List<FormationListRow> rows = repository.findListRowsByFormationIds(List.of(formation.getFormationId()));
 
-        assertThat(rows).extracting(FormationThumbnailRow::getPosition, FormationThumbnailRow::getGuest)
-                .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple("GK", false),
-                        org.assertj.core.groups.Tuple.tuple("MF", true));
-    }
-
-    @Test
-    void countFilledQuartersByFormationIds_countsDistinctQuartersPerFormation() {
-        Users user = em.persist(Users.builder().username("tester").build());
-        Team team = em.persist(Team.builder().owner(user).name("FC 테스트").build());
-        Player p1 = em.persist(Player.builder().team(team).name("가").position("GK").backNumber(1).build());
-        Player p2 = em.persist(Player.builder().team(team).name("나").position("FW").backNumber(9).build());
-
-        Formation threeQuarters = em.persist(Formation.builder().user(user).team(team).name("A").build());
-        Formation empty = em.persist(Formation.builder().user(user).team(team).name("B").build());
-
-        // 1쿼터에 2명, 2쿼터와 4쿼터에 1명씩 → 3개 쿼터
-        em.persist(FormationPlayer.builder().formation(threeQuarters).player(p1).quarter(1).coordX(1).coordY(1).build());
-        em.persist(FormationPlayer.builder().formation(threeQuarters).player(p2).quarter(1).coordX(2).coordY(2).build());
-        em.persist(FormationPlayer.builder().formation(threeQuarters).player(p1).quarter(2).coordX(1).coordY(1).build());
-        em.persist(FormationPlayer.builder().formation(threeQuarters).player(p2).quarter(4).coordX(2).coordY(2).build());
-        em.flush();
-        em.clear();
-
-        List<FormationQuarterCountRow> rows = repository.countFilledQuartersByFormationIds(
-                List.of(threeQuarters.getFormationId(), empty.getFormationId()));
-
-        // 배치가 없는 포메이션은 결과에 없다 (서비스에서 0으로 처리)
-        assertThat(rows).hasSize(1);
-        assertThat(rows.get(0).getFormationId()).isEqualTo(threeQuarters.getFormationId());
-        assertThat(rows.get(0).getFilledQuarters()).isEqualTo(3L);
+        assertThat(rows).extracting(FormationListRow::getPosition, FormationListRow::getGuest)
+                .containsExactlyInAnyOrder(tuple("GK", false), tuple("MF", true));
     }
 
     @Autowired

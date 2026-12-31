@@ -43,4 +43,18 @@ class PlayerListAccessTest {
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("존재하지 않는 팀 ID입니다: 999999");
     }
+
+    @Test
+    void teamWithoutPlayersIsEmptyForOwnerAndDeniedForOthers() {
+        // 선수가 없으면 권한 조건을 넣은 조회가 비므로, 팀을 따로 확인해 빈 목록과 403을 가린다
+        Users owner = em.persist(Users.builder().username("owner").build());
+        Users stranger = em.persist(Users.builder().username("stranger").build());
+        Team team = em.persist(Team.builder().owner(owner).name("FC 빈 팀").build());
+        em.flush();
+        em.clear();
+
+        assertThat(playerService.getPlayersByTeamId(team.getTeamId(), owner.getUserId())).isEmpty();
+        assertThatThrownBy(() -> playerService.getPlayersByTeamId(team.getTeamId(), stranger.getUserId()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
 }

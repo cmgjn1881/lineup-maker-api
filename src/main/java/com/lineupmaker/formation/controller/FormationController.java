@@ -3,10 +3,8 @@ package com.lineupmaker.formation.controller;
 import com.lineupmaker.common.auth.CurrentUserId;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
-import com.lineupmaker.formation.dto.FormationListResponse;
 import com.lineupmaker.formation.dto.FormationPageResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
-import com.lineupmaker.formation.dto.FormationThumbnailPoint;
 import com.lineupmaker.formation.dto.FormationUpcomingResponse;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.service.FormationService;
@@ -19,13 +17,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Tag(name = "포메이션")
@@ -91,9 +87,7 @@ public class FormationController {
             @Parameter(description = "페이지 크기 (1~50)", example = "10") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "정렬 기준: updatedAt(기본, 최근 수정순) / matchAt(다가오는 경기 먼저)") @RequestParam(required = false) String sort,
             @CurrentUserId UUID ownerId) {
-        Page<Formation> result = formationService.getFormationPage(ownerId, teamId, sort, page, size);
-        return ResponseEntity.ok(new FormationPageResponse(
-                toListResponses(result.getContent()), page, size, result.hasNext(), result.getTotalElements()));
+        return ResponseEntity.ok(formationService.getFormationPageResponse(ownerId, teamId, sort, page, size));
     }
 
     @Operation(summary = "다가오는 경기 조회 (홈 화면)",
@@ -113,18 +107,6 @@ public class FormationController {
         return formationService.getUpcomingResponse(ownerId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
-    }
-
-    /** 목록 항목에 썸네일과 작성 쿼터 수를 붙인다. 개수와 상관없이 쿼리 2번으로 끝난다. */
-    private List<FormationListResponse> toListResponses(List<Formation> formations) {
-        Map<Long, List<FormationThumbnailPoint>> thumbnails = formationService.getFirstQuarterThumbnails(formations);
-        Map<Long, Integer> filledQuarters = formationService.getFilledQuarterCounts(formations);
-        return formations.stream()
-                .map(formation -> new FormationListResponse(
-                        formation,
-                        thumbnails.getOrDefault(formation.getFormationId(), List.of()),
-                        filledQuarters.getOrDefault(formation.getFormationId(), 0)))
-                .toList();
     }
 
     @Operation(summary = "단일 포메이션 상세 조회", description = "특정 포메이션의 상세 정보를 조회합니다.")

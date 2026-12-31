@@ -64,7 +64,10 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
       maximum-pool-size: 3
-      minimum-idle: 1
+      # 연결 3개를 늘 열어 둔다. 앱 홈은 API 여러 개를 동시에 부르는데, 연결을 그때 새로 만들면
+      # Supabase(서울)까지 TCP·TLS·로그인으로 여러 번 오가 요청마다 수백 ms씩 기다렸다.
+      # (최소값과 최대값이 같으면 idle-timeout은 쓰이지 않는다)
+      minimum-idle: 3
       connection-timeout: 30000
       idle-timeout: 180000
       max-lifetime: 300000

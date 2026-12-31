@@ -174,13 +174,18 @@ public class PlayerService {
     /**
      * 팀의 선수 목록. 팀 주인만 조회할 수 있다.
      * 없는 팀은 404(NotFoundException), 남의 팀은 403(AccessDeniedException)으로 응답한다.
+     * 보통은 권한 조건을 넣은 선수 조회 한 번으로 끝나고, 결과가 비었을 때만 팀을 조회해 이유를 가린다.
      */
     public List<Player> getPlayersByTeamId(Long teamId, UUID ownerId) {
+        List<Player> players = playerRepository.findByTeamIdOwnedBy(teamId, ownerId);
+        if (!players.isEmpty()) {
+            return players;
+        }
         Team team = teamRepository.findByIdWithUser(teamId)
                 .orElseThrow(() -> new NotFoundException("존재하지 않는 팀 ID입니다: " + teamId));
         if (!teamAccess.canView(team, ownerId)) {
             throw new AccessDeniedException("이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)");
         }
-        return playerRepository.findByTeamTeamIdWithTeam(teamId);
+        return List.of();
     }
 }
