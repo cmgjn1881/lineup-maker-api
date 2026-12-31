@@ -21,8 +21,13 @@ public class Users {
     @Column(name = "user_id")
     private UUID userId;
 
-    @Column(unique = true, nullable = true)
+    // DB의 유일 인덱스(unique_local_email_idx)는 provider = 'local'인 행에만 걸린다.
+    // 카카오·구글 계정은 같은 이메일이어도 별개 계정이라 겹칠 수 있다.
     private String email;
+
+    // --- 아래 password, status, is_verified, provider, provider_id는 예전 구조의 컬럼이다.
+    // 로그인 수단은 user_identity, 탈퇴는 행 삭제로 바뀌어 코드에서 읽지 않는다 (운영 DB에서 status가 ACTIVE가
+    // 아닌 사용자, user_identity가 없는 사용자 모두 0명 확인, 2026-12-31). 컬럼을 지울 때 함께 지운다.
 
     @Column(nullable = true, length = 60)
     private String password;
@@ -36,6 +41,7 @@ public class Users {
     @Column(name = "is_verified", nullable = false)
     private Boolean isVerified = false;
 
+    // 새 계정에도 계속 채운다. 비워서 'local'이 되면 위 이메일 유일 인덱스에 걸린다.
     @Column(nullable = false, length = 20)
     private String provider = "local";
 
@@ -65,10 +71,5 @@ public class Users {
 
     public void updateEmail(String newEmail) {
         this.email = newEmail;
-    }
-
-    /** 탈퇴(WITHDRAWN) 상태였던 계정을 다시 쓸 때 */
-    public void activate() {
-        this.status = "ACTIVE";
     }
 }
