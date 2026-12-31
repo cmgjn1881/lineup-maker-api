@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Tag(name = "팀")
 @RestController
@@ -62,12 +61,20 @@ public class TeamController {
         List<Team> teams = teamService.getTeamsByOwner(ownerId);
         List<TeamResponse> responses = teams.stream()
                 .map(TeamResponse::new)
-                .collect(Collectors.toList());
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @Operation(summary = "팀 정보 수정", description = "특정 팀의 정보를 수정합니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"팀을 수정할 권한이 없습니다. (소유자만 가능)\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 팀",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다: 999\"}")))
+    })
     @PutMapping("/{teamId}")
     public ResponseEntity<TeamResponse> updateTeam(
             @Parameter(description = "수정할 팀의 ID") @PathVariable Long teamId,
@@ -79,6 +86,14 @@ public class TeamController {
 
     @Operation(summary = "팀 삭제", description = "특정 팀을 삭제합니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"팀을 수정할 권한이 없습니다. (소유자만 가능)\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 팀",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다: 999\"}")))
+    })
     @DeleteMapping("/{teamId}")
     public ResponseEntity<Void> deleteTeam(
             @Parameter(description = "삭제할 팀의 ID") @PathVariable Long teamId,

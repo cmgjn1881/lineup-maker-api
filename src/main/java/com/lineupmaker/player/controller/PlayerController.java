@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Tag(name = "선수")
 @RestController
@@ -52,7 +51,13 @@ public class PlayerController {
                                     value = "{\"status\": 400, \"message\": \"용병은 팀당 최대 10명까지 추가할 수 있습니다.\"}"),
                             @ExampleObject(name = "용병에 등번호",
                                     value = "{\"status\": 400, \"message\": \"용병은 등번호를 입력할 수 없습니다.\"}")
-                    }))
+                    })),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 팀",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다: 999\"}")))
     })
     @PostMapping
     public ResponseEntity<PlayerResponse> createPlayer(
@@ -68,7 +73,7 @@ public class PlayerController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
             @ApiResponse(responseCode = "403", description = "내 팀이 아님", content = @Content(mediaType = "application/json",
-                    examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"접근이 거부되었습니다: 이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)\"}"))),
+                    examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)\"}"))),
             @ApiResponse(responseCode = "404", description = "없는 팀", content = @Content(mediaType = "application/json",
                     examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다: 999\"}")))
     })
@@ -79,7 +84,7 @@ public class PlayerController {
         List<Player> players = playerService.getPlayersByTeamId(teamId, ownerId);
         List<PlayerResponse> response = players.stream()
                 .map(PlayerResponse::new)
-                .collect(Collectors.toList());
+                .toList();
         return ResponseEntity.ok(response);
     }
 
@@ -94,7 +99,13 @@ public class PlayerController {
                                     value = "{\"status\": 400, \"message\": \"등번호는 1~99 사이여야 합니다.\"}"),
                             @ExampleObject(name = "등번호 중복",
                                     value = "{\"status\": 400, \"message\": \"이미 사용중인 등번호입니다.\"}")
-                    }))
+                    })),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 선수",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 선수 ID입니다: 999\"}")))
     })
     @PutMapping(value = "/{playerId}", produces = "application/json")
     public ResponseEntity<PlayerResponse> updatePlayer(
@@ -129,24 +140,6 @@ public class PlayerController {
             @Parameter(description = "삭제할 선수 ID 목록", example = "12,13") @RequestParam(required = false) List<Long> ids,
             @CurrentUserId UUID ownerId) {
         playerService.deletePlayers(teamId, ids, ownerId);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * 구버전 앱 호환용. 새 코드는 {@code DELETE /api/teams/{teamId}/players?ids=} 를 쓴다.
-     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
-     */
-    @Deprecated
-    @Operation(summary = "선수 단건 삭제 (사용 중단 예정)",
-            description = "구버전 앱 호환용입니다. 새 코드는 `DELETE /api/teams/{teamId}/players?ids=` 를 사용하세요.",
-            deprecated = true)
-    @SecurityRequirement(name = "bearerAuth")
-    @DeleteMapping("/{playerId}")
-    public ResponseEntity<Void> deletePlayer(
-            @Parameter(description = "선수가 속한 팀의 ID") @PathVariable Long teamId,
-            @Parameter(description = "삭제할 선수의 ID") @PathVariable Long playerId,
-            @CurrentUserId UUID ownerId) {
-        playerService.deletePlayer(teamId, playerId, ownerId);
         return ResponseEntity.noContent().build();
     }
 }

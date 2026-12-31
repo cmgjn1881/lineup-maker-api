@@ -97,10 +97,10 @@ class TeamAccessTest {
         assertThatThrownBy(() -> playerService.getPlayersByTeamId(teamId, stranger))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> playerService.createPlayer(teamId, create, stranger))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         assertThatThrownBy(() -> playerService.updatePlayer(playerId, update, stranger))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
         assertThatThrownBy(() -> playerService.deletePlayers(teamId, List.of(playerId), stranger))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -120,13 +120,13 @@ class TeamAccessTest {
         update.setName("바꾼 이름");
 
         assertThatThrownBy(() -> formationService.createFormation(create, stranger))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("이 팀에 대한 포메이션을 생성할 권한이 없습니다.");
         assertThatThrownBy(() -> formationService.getFormationDetails(formationId, stranger))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("이 포메이션을 조회할 권한이 없습니다.");
         assertThatThrownBy(() -> formationService.updateFormation(formationId, update, stranger))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("이 포메이션을 수정할 권한이 없습니다.");
         assertThatThrownBy(() -> formationService.deleteFormations(List.of(formationId), stranger))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -134,7 +134,6 @@ class TeamAccessTest {
 
         // 목록·다가오는 경기에는 남의 팀 포메이션이 나오지 않는다
         assertThat(formationService.getFormationPage(stranger, teamId, null, 0, 10).getContent()).isEmpty();
-        assertThat(formationService.getFormationsByOwner(stranger, teamId, null)).isEmpty();
         assertThat(formationService.getUpcomingFormation(stranger)).isEmpty();
 
         em.clear();

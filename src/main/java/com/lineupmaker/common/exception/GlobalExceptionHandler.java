@@ -22,11 +22,22 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        // 남의 리소스 요청. 서버 오류가 아니므로 스택 트레이스 없이 경고로 남긴다
+        // 남의 리소스 요청. 서버 오류가 아니므로 스택 트레이스 없이 경고로 남긴다.
+        // 웹·앱이 message를 그대로 보여 주므로 앞에 다른 문구를 붙이지 않는다
         log.warn("Access Denied: {}", ex.getMessage());
-        ErrorResponse response = new ErrorResponse(HttpStatus.FORBIDDEN.value(), "접근이 거부되었습니다: " + ex.getMessage());
+        ErrorResponse response = new ErrorResponse(HttpStatus.FORBIDDEN.value(), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
+                .body(response);
+    }
+
+    /** 없는 팀·포메이션·선수·사용자. */
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException ex) {
+        log.warn("Not Found: {}", ex.getMessage());
+        ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
                 .body(response);
     }
 
@@ -59,16 +70,7 @@ public class GlobalExceptionHandler {
         log.warn("Illegal Argument: {}", ex.getMessage());
         log.debug("Illegal Argument stack trace", ex);
 
-        String message = ex.getMessage();
-
-        if (message.contains("존재하지 않는 팀 ID") || message.contains("찾을 수 없습니다")) {
-            ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), message);
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(response);
-        }
-
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message);
+        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(response);

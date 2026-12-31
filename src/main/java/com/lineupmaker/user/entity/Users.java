@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 @Entity
@@ -42,7 +43,7 @@ public class Users {
     private String providerId;
 
     @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt;
 
     @Builder
     public Users(UUID userId, String email, String password, String username, String status, String provider, String providerId, Boolean isVerified) {
@@ -54,7 +55,8 @@ public class Users {
         this.provider = provider != null ? provider : "local";
         this.providerId = providerId;
         this.isVerified = isVerified != null ? isVerified : false;
-        this.createdAt = LocalDateTime.now();
+        // created_at은 시간대 없는 컬럼이라 서버 시간대와 상관없이 UTC 기준으로 저장한다 (Formation과 같은 기준)
+        this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
     public void updateUsername(String newUsername) {

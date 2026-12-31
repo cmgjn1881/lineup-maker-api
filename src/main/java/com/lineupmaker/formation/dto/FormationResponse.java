@@ -44,7 +44,7 @@ public class FormationResponse {
         this.teamName = formation.getTeam().getName();
 
         this.placements = placements;
-        this.matchAt = formation.getMatchAtInstant();
+        this.matchAt = formation.getMatchAt();
         this.matchPlace = formation.getMatchPlace();
         this.opponent = formation.getOpponent();
 

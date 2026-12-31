@@ -20,7 +20,8 @@ public class FormationPlayer {
     @Column(name = "fp_id")
     private Long fpId;
 
-    @ManyToOne(fetch = FetchType.LAZY)@JoinColumn(name = "formation_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "formation_id", nullable = false)
     private Formation formation;
 
     @ManyToOne(fetch = FetchType.LAZY)

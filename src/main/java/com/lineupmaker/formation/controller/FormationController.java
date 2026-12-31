@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Tag(name = "포메이션")
 @RestController
@@ -43,7 +42,7 @@ public class FormationController {
             @ApiResponse(responseCode = "201", description = "생성 성공. 본문은 새 포메이션 ID입니다.",
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
             @ApiResponse(responseCode = "400", description = "생성 실패. 이유를 message로 알려 줍니다. "
-                    + "이름 없음·길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 권한 없음, 개수 제한 초과",
+                    + "이름 없음·길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 개수 제한 초과",
                     content = @Content(mediaType = "application/json", examples = {
                             @ExampleObject(name = "포메이션 100개 초과",
                                     value = "{\"status\": 400, \"message\": \"포메이션은 팀당 최대 100개까지 생성할 수 있습니다.\"}"),
@@ -54,6 +53,9 @@ public class FormationController {
                             @ExampleObject(name = "팀 소속이 아닌 선수",
                                     value = "{\"status\": 400, \"message\": \"선수가 해당 팀 소속이 아닙니다.\"}")
                     })),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 팀에 대한 포메이션을 생성할 권한이 없습니다.\"}"))),
             @ApiResponse(responseCode = "404", description = "없는 팀",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다.\"}")))
@@ -72,7 +74,7 @@ public class FormationController {
                     + "정렬은 `sort=updatedAt`(기본, 최근 수정순), `matchAt`(다가오는 경기를 가까운 순으로, 이어서 지난 경기를 최근 순으로, 경기 날짜가 없는 포메이션은 맨 뒤)입니다. "
                     + "그 밖의 값은 기본 정렬로 처리합니다. "
                     + "포메이션을 수정·삭제하면 순서가 바뀌므로 첫 페이지부터 다시 불러오세요. "
-                    + "각 항목은 기존 목록 API와 같은 형태입니다(thumbnail, filledQuarters, 경기 일정 포함).")
+                    + "각 항목에는 thumbnail, filledQuarters, 경기 일정이 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -108,36 +110,9 @@ public class FormationController {
     @GetMapping("/upcoming")
     public ResponseEntity<FormationUpcomingResponse> getUpcomingFormation(
             @CurrentUserId UUID ownerId) {
-        return formationService.getUpcomingFormation(ownerId)
-                .map(formation -> {
-                    List<Formation> one = List.of(formation);
-                    return ResponseEntity.ok(new FormationUpcomingResponse(
-                            formation,
-                            formationService.getFirstQuarterThumbnails(one).getOrDefault(formation.getFormationId(), List.of()),
-                            formationService.getFilledQuarterCounts(one).getOrDefault(formation.getFormationId(), 0)));
-                })
+        return formationService.getUpcomingResponse(ownerId)
+                .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
-    }
-
-    /**
-     * 구버전 앱 호환용. 새 코드는 {@code GET /api/formation/page} 를 쓴다.
-     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
-     */
-    @Deprecated
-    @Operation(summary = "팀의 포메이션 전체 목록 조회 (사용 중단 예정)",
-            description = "구버전 앱 호환용입니다. 새 코드는 `GET /api/formation/page` 를 사용하세요. "
-                    + "팀의 모든 포메이션을 한 번에 조회합니다.",
-            deprecated = true)
-    @SecurityRequirement(name = "bearerAuth")
-    @GetMapping
-    public ResponseEntity<List<FormationListResponse>> getFormations(
-            @Parameter(description = "포메이션을 조회할 팀의 ID") @RequestParam Long teamId,
-            @CurrentUserId UUID ownerId,
-            @Parameter(description = "정렬 기준 (예: 'createdAt' - 최신순, 'name' - 이름순)")
-            @RequestParam(required = false) String sort) {
-
-        List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
-        return ResponseEntity.ok(toListResponses(formations));
     }
 
     /** 목록 항목에 썸네일과 작성 쿼터 수를 붙인다. 개수와 상관없이 쿼리 2번으로 끝난다. */
@@ -149,11 +124,20 @@ public class FormationController {
                         formation,
                         thumbnails.getOrDefault(formation.getFormationId(), List.of()),
                         filledQuarters.getOrDefault(formation.getFormationId(), 0)))
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Operation(summary = "단일 포메이션 상세 조회", description = "특정 포메이션의 상세 정보를 조회합니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 포메이션을 조회할 권한이 없습니다.\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 포메이션",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 포메이션 ID입니다: 999\"}")))
+    })
     @GetMapping("/{formationId}")
     public ResponseEntity<FormationResponse> getFormation(
             @Parameter(description = "조회할 포메이션의 ID") @PathVariable Long formationId,
@@ -168,13 +152,17 @@ public class FormationController {
             @ApiResponse(responseCode = "200", description = "수정 성공. 본문은 포메이션 ID입니다.",
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
             @ApiResponse(responseCode = "400", description = "수정 실패. 이유를 message로 알려 줍니다. "
-                    + "이름 길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 권한 없음, 존재하지 않는 포메이션",
+                    + "이름 길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치",
                     content = @Content(mediaType = "application/json", examples = {
-                            @ExampleObject(name = "존재하지 않는 포메이션",
-                                    value = "{\"status\": 400, \"message\": \"존재하지 않는 포메이션 ID입니다.\"}"),
                             @ExampleObject(name = "같은 쿼터 중복 배치",
                                     value = "{\"status\": 400, \"message\": \"같은 쿼터에 같은 선수를 두 번 배치할 수 없습니다: 1쿼터, 선수 ID 12\"}")
-                    }))
+                    })),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 포메이션을 수정할 권한이 없습니다.\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 포메이션",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 포메이션 ID입니다: 999\"}")))
     })
     @PutMapping("/{formationId}")
     public ResponseEntity<Long> updateFormation(
@@ -208,23 +196,6 @@ public class FormationController {
             @Parameter(description = "삭제할 포메이션 ID 목록", example = "5,7,9") @RequestParam(required = false) List<Long> ids,
             @CurrentUserId UUID currentUserId) {
         formationService.deleteFormations(ids, currentUserId);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * 구버전 앱 호환용. 새 코드는 {@code DELETE /api/formation?ids=} 를 쓴다.
-     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
-     */
-    @Deprecated
-    @Operation(summary = "포메이션 단건 삭제 (사용 중단 예정)",
-            description = "구버전 앱 호환용입니다. 새 코드는 `DELETE /api/formation?ids=` 를 사용하세요.",
-            deprecated = true)
-    @SecurityRequirement(name = "bearerAuth")
-    @DeleteMapping("/{formationId}")
-    public ResponseEntity<Void> deleteFormation(
-            @Parameter(description = "삭제할 포메이션의 ID") @PathVariable Long formationId,
-            @CurrentUserId UUID currentUserId) {
-        formationService.deleteFormation(formationId, currentUserId);
         return ResponseEntity.noContent().build();
     }
 }

@@ -96,17 +96,6 @@ class BulkDeleteTest {
     }
 
     @Test
-    void deleteFormation_singleEndpointUsesSameRules() {
-        formationService.deleteFormation(b.getFormationId(), me.getUserId());
-        em.flush();
-        em.clear();
-
-        assertThat(formationIds()).doesNotContain(b.getFormationId()).hasSize(3);
-        assertThatThrownBy(() -> formationService.deleteFormation(othersFormation.getFormationId(), me.getUserId()))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
     void deleteFormations_deletesNothingWhenAnyIdIsNotMine() {
         assertThatThrownBy(() -> formationService.deleteFormations(
                 List.of(a.getFormationId(), othersFormation.getFormationId()), me.getUserId()))
@@ -140,9 +129,6 @@ class BulkDeleteTest {
         // 내 선수지만 다른 팀(내 두 번째 팀) 경로로 요청하면 거부한다
         assertThatThrownBy(() -> playerService.deletePlayers(
                 mySecondTeam.getTeamId(), List.of(gk.getPlayerId()), me.getUserId()))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> playerService.deletePlayer(
-                mySecondTeam.getTeamId(), gk.getPlayerId(), me.getUserId()))
                 .isInstanceOf(IllegalArgumentException.class);
 
         em.clear();

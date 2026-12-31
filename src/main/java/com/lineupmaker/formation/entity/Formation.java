@@ -100,10 +100,6 @@ public class Formation {
         }
     }
 
-    public Instant getMatchAtInstant() {
-        return matchAt;
-    }
-
     public void updateName(String name) {
         if (name != null) {
             this.name = name;
