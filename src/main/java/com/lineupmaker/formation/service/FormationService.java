@@ -1,7 +1,6 @@
 package com.lineupmaker.formation.service;
 
 import com.lineupmaker.common.exception.NotFoundException;
-import com.lineupmaker.common.request.LegacySort;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
@@ -185,10 +184,6 @@ public class FormationService {
         return existingFormation;
     }
 
-    public List<Formation> getFormationsByOwner(UUID userId, Long teamId, String sort) {
-        return formationRepository.findByUser_UserIdAndTeam_TeamId(userId, teamId, LegacySort.of(sort));
-    }
-
     /**
      * 포메이션 목록을 페이지 단위로 조회한다 (무한 스크롤용).
      * 정렬: updatedAt(기본, 최근 수정순) / matchAt(다가오는 경기 가까운 순 → 지난 경기 최근 순 → 경기 날짜 없음).
@@ -270,12 +265,6 @@ public class FormationService {
                 .collect(Collectors.toMap(
                         FormationQuarterCountRow::getFormationId,
                         row -> row.getFilledQuarters().intValue()));
-    }
-
-    /** 단건 삭제 (구버전 앱 호환용). 일괄 삭제와 같은 규칙으로 처리한다. */
-    @Transactional
-    public void deleteFormation(Long formationId, UUID currentUserId) {
-        deleteFormations(List.of(formationId), currentUserId);
     }
 
     /**

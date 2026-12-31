@@ -142,22 +142,4 @@ public class PlayerController {
         playerService.deletePlayers(teamId, ids, ownerId);
         return ResponseEntity.noContent().build();
     }
-
-    /**
-     * 구버전 앱 호환용. 새 코드는 {@code DELETE /api/teams/{teamId}/players?ids=} 를 쓴다.
-     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
-     */
-    @Deprecated
-    @Operation(summary = "선수 단건 삭제 (사용 중단 예정)",
-            description = "구버전 앱 호환용입니다. 새 코드는 `DELETE /api/teams/{teamId}/players?ids=` 를 사용하세요.",
-            deprecated = true)
-    @SecurityRequirement(name = "bearerAuth")
-    @DeleteMapping("/{playerId}")
-    public ResponseEntity<Void> deletePlayer(
-            @Parameter(description = "선수가 속한 팀의 ID") @PathVariable Long teamId,
-            @Parameter(description = "삭제할 선수의 ID") @PathVariable Long playerId,
-            @CurrentUserId UUID ownerId) {
-        playerService.deletePlayer(teamId, playerId, ownerId);
-        return ResponseEntity.noContent().build();
-    }
 }

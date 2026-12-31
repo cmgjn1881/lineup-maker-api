@@ -152,12 +152,6 @@ public class PlayerService {
         return player;
     }
 
-    /** 단건 삭제 (구버전 앱 호환용). 일괄 삭제와 같은 규칙으로 처리한다. */
-    @Transactional
-    public void deletePlayer(Long teamId, Long playerId, UUID ownerId) {
-        deletePlayers(teamId, List.of(playerId), ownerId);
-    }
-
     /**
      * 팀의 선수를 하나 또는 여러 명 삭제한다.
      * 하나라도 없거나, 이 팀 소속이 아니거나, 편집 권한(TeamAccess.canEdit, 지금은 팀 주인)이 없으면 아무것도 지우지 않고 예외를 던진다.

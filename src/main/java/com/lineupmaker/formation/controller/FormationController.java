@@ -74,7 +74,7 @@ public class FormationController {
                     + "정렬은 `sort=updatedAt`(기본, 최근 수정순), `matchAt`(다가오는 경기를 가까운 순으로, 이어서 지난 경기를 최근 순으로, 경기 날짜가 없는 포메이션은 맨 뒤)입니다. "
                     + "그 밖의 값은 기본 정렬로 처리합니다. "
                     + "포메이션을 수정·삭제하면 순서가 바뀌므로 첫 페이지부터 다시 불러오세요. "
-                    + "각 항목은 기존 목록 API와 같은 형태입니다(thumbnail, filledQuarters, 경기 일정 포함).")
+                    + "각 항목에는 thumbnail, filledQuarters, 경기 일정이 들어 있습니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -113,27 +113,6 @@ public class FormationController {
         return formationService.getUpcomingResponse(ownerId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
-    }
-
-    /**
-     * 구버전 앱 호환용. 새 코드는 {@code GET /api/formation/page} 를 쓴다.
-     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
-     */
-    @Deprecated
-    @Operation(summary = "팀의 포메이션 전체 목록 조회 (사용 중단 예정)",
-            description = "구버전 앱 호환용입니다. 새 코드는 `GET /api/formation/page` 를 사용하세요. "
-                    + "팀의 모든 포메이션을 한 번에 조회합니다.",
-            deprecated = true)
-    @SecurityRequirement(name = "bearerAuth")
-    @GetMapping
-    public ResponseEntity<List<FormationListResponse>> getFormations(
-            @Parameter(description = "포메이션을 조회할 팀의 ID") @RequestParam Long teamId,
-            @CurrentUserId UUID ownerId,
-            @Parameter(description = "정렬 기준 (예: 'createdAt' - 최신순, 'name' - 이름순)")
-            @RequestParam(required = false) String sort) {
-
-        List<Formation> formations = formationService.getFormationsByOwner(ownerId, teamId, sort);
-        return ResponseEntity.ok(toListResponses(formations));
     }
 
     /** 목록 항목에 썸네일과 작성 쿼터 수를 붙인다. 개수와 상관없이 쿼리 2번으로 끝난다. */
@@ -217,23 +196,6 @@ public class FormationController {
             @Parameter(description = "삭제할 포메이션 ID 목록", example = "5,7,9") @RequestParam(required = false) List<Long> ids,
             @CurrentUserId UUID currentUserId) {
         formationService.deleteFormations(ids, currentUserId);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * 구버전 앱 호환용. 새 코드는 {@code DELETE /api/formation?ids=} 를 쓴다.
-     * 구버전 앱이 더 이상 쓰이지 않으면(Remote Config 최소 버전을 올린 뒤) 삭제한다.
-     */
-    @Deprecated
-    @Operation(summary = "포메이션 단건 삭제 (사용 중단 예정)",
-            description = "구버전 앱 호환용입니다. 새 코드는 `DELETE /api/formation?ids=` 를 사용하세요.",
-            deprecated = true)
-    @SecurityRequirement(name = "bearerAuth")
-    @DeleteMapping("/{formationId}")
-    public ResponseEntity<Void> deleteFormation(
-            @Parameter(description = "삭제할 포메이션의 ID") @PathVariable Long formationId,
-            @CurrentUserId UUID currentUserId) {
-        formationService.deleteFormation(formationId, currentUserId);
         return ResponseEntity.noContent().build();
     }
 }

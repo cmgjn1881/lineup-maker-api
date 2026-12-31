@@ -134,7 +134,6 @@ class TeamAccessTest {
 
         // 목록·다가오는 경기에는 남의 팀 포메이션이 나오지 않는다
         assertThat(formationService.getFormationPage(stranger, teamId, null, 0, 10).getContent()).isEmpty();
-        assertThat(formationService.getFormationsByOwner(stranger, teamId, null)).isEmpty();
         assertThat(formationService.getUpcomingFormation(stranger)).isEmpty();
 
         em.clear();

@@ -4,7 +4,6 @@ import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.user.entity.Users;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,8 +16,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface FormationRepository extends JpaRepository<Formation, Long> {
-
-    List<Formation> findByUser_UserIdAndTeam_TeamId(UUID userId, Long teamId, Sort sort);
 
     /**
      * 페이지 단위 목록 (무한 스크롤). 전체 개수(totalCount)를 함께 알려 주려고 Page로 조회한다.
