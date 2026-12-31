@@ -42,7 +42,7 @@ public class FormationController {
             @ApiResponse(responseCode = "201", description = "생성 성공. 본문은 새 포메이션 ID입니다.",
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
             @ApiResponse(responseCode = "400", description = "생성 실패. 이유를 message로 알려 줍니다. "
-                    + "이름 없음·길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 권한 없음, 개수 제한 초과",
+                    + "이름 없음·길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 개수 제한 초과",
                     content = @Content(mediaType = "application/json", examples = {
                             @ExampleObject(name = "포메이션 100개 초과",
                                     value = "{\"status\": 400, \"message\": \"포메이션은 팀당 최대 100개까지 생성할 수 있습니다.\"}"),
@@ -53,6 +53,9 @@ public class FormationController {
                             @ExampleObject(name = "팀 소속이 아닌 선수",
                                     value = "{\"status\": 400, \"message\": \"선수가 해당 팀 소속이 아닙니다.\"}")
                     })),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 팀에 대한 포메이션을 생성할 권한이 없습니다.\"}"))),
             @ApiResponse(responseCode = "404", description = "없는 팀",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 팀 ID입니다.\"}")))
@@ -147,6 +150,15 @@ public class FormationController {
 
     @Operation(summary = "단일 포메이션 상세 조회", description = "특정 포메이션의 상세 정보를 조회합니다.")
     @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 포메이션을 조회할 권한이 없습니다.\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 포메이션",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 포메이션 ID입니다: 999\"}")))
+    })
     @GetMapping("/{formationId}")
     public ResponseEntity<FormationResponse> getFormation(
             @Parameter(description = "조회할 포메이션의 ID") @PathVariable Long formationId,
@@ -161,13 +173,17 @@ public class FormationController {
             @ApiResponse(responseCode = "200", description = "수정 성공. 본문은 포메이션 ID입니다.",
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = "12"))),
             @ApiResponse(responseCode = "400", description = "수정 실패. 이유를 message로 알려 줍니다. "
-                    + "이름 길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치, 권한 없음, 존재하지 않는 포메이션",
+                    + "이름 길이 초과, 심판 이름 50자 초과, 팀 소속이 아닌 선수, 같은 쿼터 중복 배치",
                     content = @Content(mediaType = "application/json", examples = {
-                            @ExampleObject(name = "존재하지 않는 포메이션",
-                                    value = "{\"status\": 400, \"message\": \"존재하지 않는 포메이션 ID입니다.\"}"),
                             @ExampleObject(name = "같은 쿼터 중복 배치",
                                     value = "{\"status\": 400, \"message\": \"같은 쿼터에 같은 선수를 두 번 배치할 수 없습니다: 1쿼터, 선수 ID 12\"}")
-                    }))
+                    })),
+            @ApiResponse(responseCode = "403", description = "내 팀이 아님",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 403, \"message\": \"이 포메이션을 수정할 권한이 없습니다.\"}"))),
+            @ApiResponse(responseCode = "404", description = "없는 포메이션",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"status\": 404, \"message\": \"존재하지 않는 포메이션 ID입니다: 999\"}")))
     })
     @PutMapping("/{formationId}")
     public ResponseEntity<Long> updateFormation(

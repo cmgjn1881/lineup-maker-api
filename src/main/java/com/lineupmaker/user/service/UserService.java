@@ -1,6 +1,7 @@
 package com.lineupmaker.user.service;
 
 import com.lineupmaker.common.exception.InvalidRefreshTokenException;
+import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.user.dto.*;
 import com.lineupmaker.user.entity.RefreshToken;
 import com.lineupmaker.user.entity.UserIdentity;
@@ -192,7 +193,7 @@ public class UserService {
     // withdraw의 TransactionTemplate 안에서 실행된다 (테스트에서도 부르므로 package-private)
     String prepareWithdrawal(UUID userId) {
         Users user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다: " + userId));
 
         // 어느 수단으로 로그인했든, 카카오가 연결되어 있으면 카카오 연결도 끊는다 (구글 연결 해제는 클라이언트가 한다)
         String kakaoId = socialIdentityService.describe(user).stream()
@@ -206,7 +207,7 @@ public class UserService {
     // withdraw의 TransactionTemplate 안(쓰기 트랜잭션)에서 실행된다
     private void completeWithdrawal(UUID userId) {
         Users user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다: " + userId));
 
         refreshTokenRepository.deleteById(userId);
         // 팀(owner_id)·포메이션(user_id)과 그 아래 선수·배치·심판 정보, 로그인 수단은 DB의 ON DELETE CASCADE로 함께 삭제된다
@@ -215,6 +216,6 @@ public class UserService {
 
     public Users findById(UUID userId) {
         return userRepository.findActiveById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("활성화된 사용자를 찾을 수 없습니다: " + userId));
+                .orElseThrow(() -> new NotFoundException("활성화된 사용자를 찾을 수 없습니다: " + userId));
     }
 }

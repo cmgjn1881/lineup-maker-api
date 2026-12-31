@@ -1,5 +1,6 @@
 package com.lineupmaker.player.service;
 
+import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.team.service.TeamAccess;
 import com.lineupmaker.player.entity.Player;
 import com.lineupmaker.team.entity.Team;
@@ -39,7 +40,7 @@ class PlayerListAccessTest {
         assertThatThrownBy(() -> playerService.getPlayersByTeamId(team.getTeamId(), stranger.getUserId()))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> playerService.getPlayersByTeamId(999_999L, owner.getUserId()))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(NotFoundException.class)
                 .hasMessage("존재하지 않는 팀 ID입니다: 999999");
     }
 }

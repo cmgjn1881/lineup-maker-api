@@ -1,5 +1,6 @@
 package com.lineupmaker.player.service;
 
+import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.formation.repository.FormationPlayerRepository;
@@ -57,10 +58,10 @@ public class PlayerService {
     public Player createPlayer(Long teamId, PlayerCreateRequest request, UUID ownerId) {
 
         Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 팀 ID입니다: " + teamId));
 
         if (!teamAccess.canEdit(team, ownerId)) {
-            throw new IllegalArgumentException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
+            throw new AccessDeniedException("이 팀에 선수를 추가할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
         TextInput.require(request.getName(), "선수 이름", MAX_NAME_LENGTH);
@@ -114,10 +115,10 @@ public class PlayerService {
     public Player updatePlayer(Long playerId, PlayerUpdateRequest request, UUID ownerId) {
 
         Player player = playerRepository.findByIdWithTeam(playerId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 선수 ID입니다: " + playerId));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 선수 ID입니다: " + playerId));
 
         if (!teamAccess.canEdit(player.getTeam(), ownerId)) {
-            throw new IllegalArgumentException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
+            throw new AccessDeniedException("이 선수를 수정할 권한이 없습니다. (팀 소유자만 가능)");
         }
 
         TextInput.requireIfPresent(request.getName(), "선수 이름", MAX_NAME_LENGTH);
@@ -178,11 +179,11 @@ public class PlayerService {
 
     /**
      * 팀의 선수 목록. 팀 주인만 조회할 수 있다.
-     * 없는 팀은 404(IllegalArgumentException), 남의 팀은 403(AccessDeniedException)으로 응답한다.
+     * 없는 팀은 404(NotFoundException), 남의 팀은 403(AccessDeniedException)으로 응답한다.
      */
     public List<Player> getPlayersByTeamId(Long teamId, UUID ownerId) {
         Team team = teamRepository.findByIdWithUser(teamId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 팀 ID입니다: " + teamId));
         if (!teamAccess.canView(team, ownerId)) {
             throw new AccessDeniedException("이 팀의 선수를 조회할 권한이 없습니다. (팀 소유자만 가능)");
         }

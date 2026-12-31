@@ -1,5 +1,6 @@
 package com.lineupmaker.user.service;
 
+import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.formation.repository.FormationRepository;
 import com.lineupmaker.team.entity.Team;
 import com.lineupmaker.team.repository.TeamRepository;
@@ -101,7 +102,7 @@ public class AccountLinkService {
 
     private LinkOutcome linkInTransaction(UUID userId, SocialProfile profile) {
         Users me = userRepository.findActiveById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("활성화된 사용자를 찾을 수 없습니다: " + userId));
+                .orElseThrow(() -> new NotFoundException("활성화된 사용자를 찾을 수 없습니다: " + userId));
         List<UserIdentity> mine = socialIdentityService.load(me);
         UserIdentity target = socialIdentityService.find(profile.provider(), profile.providerId()).orElse(null);
 
@@ -165,7 +166,7 @@ public class AccountLinkService {
 
     private LinkResponse mergeInTransaction(MergeTicket ticket, List<Long> keepTeamIds) {
         Users me = userRepository.findActiveById(ticket.userId())
-                .orElseThrow(() -> new IllegalArgumentException("활성화된 사용자를 찾을 수 없습니다: " + ticket.userId()));
+                .orElseThrow(() -> new NotFoundException("활성화된 사용자를 찾을 수 없습니다: " + ticket.userId()));
         // 같은 mergeToken으로 동시에 두 번 요청해도 한 번만 합쳐진다. 두 번째는 다른 계정이 이미 없어 실패한다
         Users other = userRepository.findByIdForUpdate(ticket.otherUserId())
                 .orElseThrow(() -> new IllegalArgumentException(MERGE_EXPIRED_MESSAGE));

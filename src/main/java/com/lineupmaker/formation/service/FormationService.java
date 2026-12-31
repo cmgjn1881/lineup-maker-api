@@ -1,5 +1,6 @@
 package com.lineupmaker.formation.service;
 
+import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.common.request.LegacySort;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.common.request.TextInput;
@@ -28,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -101,10 +103,10 @@ public class FormationService {
         validateReferees(request.getReferees());
 
         Team team = teamRepository.findById(request.getTeamId())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다."));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 팀 ID입니다."));
 
         if (!teamAccess.canEdit(team, currentUserId)) {
-            throw new IllegalArgumentException("이 팀에 대한 포메이션을 생성할 권한이 없습니다.");
+            throw new AccessDeniedException("이 팀에 대한 포메이션을 생성할 권한이 없습니다.");
         }
         // 편집 권한이 있으면 사용자가 존재하므로 조회 없이 참조만 쓴다 (작성자 FK에만 쓰인다)
         Users user = userRepository.getReferenceById(currentUserId);
@@ -133,10 +135,10 @@ public class FormationService {
 
     public FormationResponse getFormationDetails(Long formationId, UUID currentUserId) {
         Formation formation = formationRepository.findByIdWithUserAndTeam(formationId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다: " + formationId));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 포메이션 ID입니다: " + formationId));
 
         if (!teamAccess.canView(formation.getTeam(), currentUserId)) {
-            throw new IllegalArgumentException("이 포메이션을 조회할 권한이 없습니다.");
+            throw new AccessDeniedException("이 포메이션을 조회할 권한이 없습니다.");
         }
 
         List<FormationPlayer> placements = placementRepository.findAllWithPlayerByFormationId(formationId);
@@ -155,10 +157,10 @@ public class FormationService {
         validateTexts(request, false);
         validateReferees(request.getReferees());
         Formation existingFormation = formationRepository.findByIdWithUserAndTeam(formationId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다."));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 포메이션 ID입니다: " + formationId));
 
         if (!teamAccess.canEdit(existingFormation.getTeam(), currentUserId)) {
-            throw new IllegalArgumentException("이 포메이션을 수정할 권한이 없습니다.");
+            throw new AccessDeniedException("이 포메이션을 수정할 권한이 없습니다.");
         }
 
         // 기존 정보 삭제 (선수 배치 및 심판 정보). 조회 없이 DELETE 한 번씩만 실행한다.

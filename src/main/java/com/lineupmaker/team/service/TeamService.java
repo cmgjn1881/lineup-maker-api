@@ -1,5 +1,6 @@
 package com.lineupmaker.team.service;
 
+import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.team.dto.TeamCreateRequest;
 import com.lineupmaker.team.dto.TeamUpdateRequest;
@@ -9,7 +10,6 @@ import com.lineupmaker.user.entity.Users;
 import com.lineupmaker.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
@@ -55,7 +55,7 @@ public class TeamService {
         checkTeamLimit(teamRepository.countByOwnerUserId(ownerId));
 
         Users owner = userRepository.findById(ownerId)
-                .orElseThrow(() -> new UsernameNotFoundException("팀 소유자를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("팀 소유자를 찾을 수 없습니다."));
 
         Team newTeam = Team.builder()
                 .owner(owner)
@@ -74,7 +74,7 @@ public class TeamService {
     public Team updateTeam(Long teamId, TeamUpdateRequest request, UUID ownerId) {
 
         Team teamToUpdate = teamRepository.findByIdWithUser(teamId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 팀 ID입니다: " + teamId));
 
         if (!teamAccess.canManage(teamToUpdate, ownerId)) {
             throw new AccessDeniedException("팀을 수정할 권한이 없습니다. (소유자만 가능)");
@@ -90,7 +90,7 @@ public class TeamService {
     public void deleteTeam(Long teamId, UUID ownerId) {
 
         Team teamToDelete = teamRepository.findByIdWithUser(teamId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀 ID입니다: " + teamId));
+                .orElseThrow(() -> new NotFoundException("존재하지 않는 팀 ID입니다: " + teamId));
 
         if (!teamAccess.canManage(teamToDelete, ownerId)) {
             throw new AccessDeniedException("팀을 수정할 권한이 없습니다. (소유자만 가능)");
