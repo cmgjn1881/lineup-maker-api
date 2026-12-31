@@ -41,9 +41,16 @@ public interface FormationRepository extends JpaRepository<Formation, Long> {
 
     long countByTeamTeamId(Long teamId);
 
-    /** 포메이션을 작성자·팀과 함께 조회한다 (권한 확인에 팀 주인이 필요하다). */
-    @Query("SELECT f FROM Formation f JOIN FETCH f.user JOIN FETCH f.team WHERE f.formationId = :id")
-    Optional<Formation> findByIdWithUserAndTeam(@Param("id") Long id);
+    /** 포메이션을 팀과 함께 조회한다 (권한 확인에 팀 주인 ID가 필요하다). 수정용. */
+    @Query("SELECT f FROM Formation f JOIN FETCH f.team WHERE f.formationId = :id")
+    Optional<Formation> findByIdWithTeam(@Param("id") Long id);
+
+    /**
+     * 상세 조회용: 팀과 쿼터별 심판까지 한 번에 조회한다.
+     * 심판은 LAZY라 따로 읽으면 DTO를 만들 때 쿼리가 한 번 더 나간다. 포메이션 하나라 컬렉션을 함께 가져와도 행이 늘지 않는다(최대 4줄).
+     */
+    @Query("SELECT f FROM Formation f JOIN FETCH f.team LEFT JOIN FETCH f.quarterReferees WHERE f.formationId = :id")
+    Optional<Formation> findDetailById(@Param("id") Long id);
 
     /** 일괄 삭제 권한 확인용: 요청한 ID 중 이 사용자가 소유한 팀의 포메이션 ID만 돌려준다. (TeamAccess.canEdit과 같은 조건) */
     @Query("SELECT f.formationId FROM Formation f WHERE f.formationId IN :ids AND f.team.owner.userId = :ownerId")

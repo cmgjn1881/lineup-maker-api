@@ -4,19 +4,19 @@ import com.lineupmaker.common.exception.NotFoundException;
 import com.lineupmaker.common.request.DeleteIds;
 import com.lineupmaker.common.request.TextInput;
 import com.lineupmaker.formation.dto.FormationCreateRequest;
+import com.lineupmaker.formation.dto.FormationListResponse;
+import com.lineupmaker.formation.dto.FormationPageResponse;
 import com.lineupmaker.formation.dto.FormationPlayerResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
-import com.lineupmaker.formation.dto.FormationThumbnailPoint;
 import com.lineupmaker.formation.dto.FormationUpcomingResponse;
 import com.lineupmaker.formation.dto.PlayerPlacementDto;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.entity.FormationPlayer;
 import com.lineupmaker.formation.entity.FormationQuarterReferee;
 import com.lineupmaker.formation.repository.FormationPlayerRepository;
-import com.lineupmaker.formation.repository.FormationQuarterCountRow;
 import com.lineupmaker.formation.repository.FormationQuarterRefereeRepository;
 import com.lineupmaker.formation.repository.FormationRepository;
-import com.lineupmaker.formation.repository.FormationThumbnailRow;
+import com.lineupmaker.formation.repository.FormationListRow;
 import com.lineupmaker.player.entity.Player;
 import com.lineupmaker.player.repository.PlayerRepository;
 import com.lineupmaker.team.entity.Team;
@@ -133,7 +133,8 @@ public class FormationService {
     }
 
     public FormationResponse getFormationDetails(Long formationId, UUID currentUserId) {
-        Formation formation = formationRepository.findByIdWithUserAndTeam(formationId)
+        // 팀·심판을 함께 읽는다. 권한 확인은 팀 주인 ID만 쓰므로 주인(Users)은 따로 읽지 않는다
+        Formation formation = formationRepository.findDetailById(formationId)
                 .orElseThrow(() -> new NotFoundException("존재하지 않는 포메이션 ID입니다: " + formationId));
 
         if (!teamAccess.canView(formation.getTeam(), currentUserId)) {
@@ -146,7 +147,6 @@ public class FormationService {
                 .map(FormationPlayerResponse::new)
                 .toList();
 
-        // 심판 정보(quarterReferees)는 LAZY지만 트랜잭션 안에서 DTO를 만들므로 이때 읽힌다
         return new FormationResponse(formation, placementResponses);
     }
 
@@ -155,7 +155,7 @@ public class FormationService {
         // 기존 배치·심판 정보를 지우기 전에 검사한다
         validateTexts(request, false);
         validateReferees(request.getReferees());
-        Formation existingFormation = formationRepository.findByIdWithUserAndTeam(formationId)
+        Formation existingFormation = formationRepository.findByIdWithTeam(formationId)
                 .orElseThrow(() -> new NotFoundException("존재하지 않는 포메이션 ID입니다: " + formationId));
 
         if (!teamAccess.canEdit(existingFormation.getTeam(), currentUserId)) {
@@ -193,6 +193,13 @@ public class FormationService {
         return getFormationPage(userId, teamId, sort, page, size, Instant.now());
     }
 
+    /** 목록 API 응답. 페이지 조회와 썸네일·작성 쿼터 수를 한 트랜잭션에서 읽는다. */
+    public FormationPageResponse getFormationPageResponse(UUID userId, Long teamId, String sort, int page, int size) {
+        Page<Formation> result = getFormationPage(userId, teamId, sort, page, size);
+        return new FormationPageResponse(
+                toListResponses(result.getContent()), page, size, result.hasNext(), result.getTotalElements());
+    }
+
     Page<Formation> getFormationPage(UUID userId, Long teamId, String sort, int page, int size, Instant now) {
         if (page < 0) {
             throw new IllegalArgumentException("page는 0 이상이어야 합니다.");
@@ -226,45 +233,33 @@ public class FormationService {
     /** 홈의 "다가오는 경기" 카드. 경기 조회와 썸네일·작성 쿼터 수를 한 트랜잭션에서 읽는다. */
     public Optional<FormationUpcomingResponse> getUpcomingResponse(UUID ownerId) {
         return getUpcomingFormation(ownerId).map(formation -> {
-            List<Formation> one = List.of(formation);
+            List<FormationListRow> rows = listRowsByFormation(List.of(formation))
+                    .getOrDefault(formation.getFormationId(), List.of());
             return new FormationUpcomingResponse(
-                    formation,
-                    getFirstQuarterThumbnails(one).getOrDefault(formation.getFormationId(), List.of()),
-                    getFilledQuarterCounts(one).getOrDefault(formation.getFormationId(), 0));
+                    formation, FormationListItems.thumbnail(rows), FormationListItems.filledQuarters(rows));
         });
     }
 
-    /**
-     * 포메이션 목록 썸네일용 1쿼터 좌표를 포메이션 ID별로 묶어 반환합니다. 쿼리는 한 번만 실행됩니다.
-     */
-    public Map<Long, List<FormationThumbnailPoint>> getFirstQuarterThumbnails(List<Formation> formations) {
-        if (formations.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> formationIds = formations.stream().map(Formation::getFormationId).toList();
-        return placementRepository.findFirstQuarterPointsByFormationIds(formationIds).stream()
-                .collect(Collectors.groupingBy(
-                        FormationThumbnailRow::getFormationId,
-                        Collectors.mapping(
-                                row -> new FormationThumbnailPoint(
-                                        row.getCoordX(), row.getCoordY(), row.getBackNumber(), row.getPosition(),
-                                        row.getGuest()),
-                                Collectors.toList())));
+    /** 목록 항목에 썸네일과 작성 쿼터 수를 붙인다. 개수와 상관없이 배치 쿼리는 한 번이다. */
+    private List<FormationListResponse> toListResponses(List<Formation> formations) {
+        Map<Long, List<FormationListRow>> rowsByFormation = listRowsByFormation(formations);
+        return formations.stream()
+                .map(formation -> {
+                    List<FormationListRow> rows = rowsByFormation.getOrDefault(formation.getFormationId(), List.of());
+                    return new FormationListResponse(
+                            formation, FormationListItems.thumbnail(rows), FormationListItems.filledQuarters(rows));
+                })
+                .toList();
     }
 
-    /**
-     * 포메이션 목록의 "N/4쿼터 작성" 표시용으로, 포메이션 ID별 배치된 쿼터 수를 반환합니다. 쿼리는 한 번만 실행됩니다.
-     * 배치가 없는 포메이션은 맵에 없으므로 호출하는 쪽에서 0으로 처리합니다.
-     */
-    public Map<Long, Integer> getFilledQuarterCounts(List<Formation> formations) {
+    /** 여러 포메이션의 배치 줄을 한 번에 읽어 포메이션 ID별로 묶는다. 배치가 없는 포메이션은 맵에 없다. */
+    private Map<Long, List<FormationListRow>> listRowsByFormation(List<Formation> formations) {
         if (formations.isEmpty()) {
             return Map.of();
         }
         List<Long> formationIds = formations.stream().map(Formation::getFormationId).toList();
-        return placementRepository.countFilledQuartersByFormationIds(formationIds).stream()
-                .collect(Collectors.toMap(
-                        FormationQuarterCountRow::getFormationId,
-                        row -> row.getFilledQuarters().intValue()));
+        return placementRepository.findListRowsByFormationIds(formationIds).stream()
+                .collect(Collectors.groupingBy(FormationListRow::getFormationId));
     }
 
     /**
