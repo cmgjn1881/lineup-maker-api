@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Getter
@@ -35,7 +36,8 @@ public class Team {
     public Team(Users owner, String name) {
         this.owner = owner;
         this.name = name;
-        this.createdAt = LocalDateTime.now();
+        // created_at은 시간대 없는 컬럼이라 서버 시간대와 상관없이 UTC 기준으로 저장한다 (Formation과 같은 기준)
+        this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
     // 팀 이름 변경 메서드(Dirty Checking 활용)

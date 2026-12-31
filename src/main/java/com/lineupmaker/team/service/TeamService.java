@@ -81,9 +81,9 @@ public class TeamService {
         }
 
         TextInput.require(request.newName(), "팀 이름", MAX_NAME_LENGTH);
+        // 변경 감지로 트랜잭션이 끝날 때 저장된다
         teamToUpdate.updateName(request.newName());
-
-        return teamRepository.save(teamToUpdate);
+        return teamToUpdate;
     }
 
     @Transactional

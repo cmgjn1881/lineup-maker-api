@@ -16,9 +16,6 @@ import java.util.UUID;
 
 public interface TeamRepository extends JpaRepository<Team, Long> {
 
-    @Query("SELECT t FROM Team t JOIN FETCH t.owner WHERE t.owner.userId = :ownerId")
-    List<Team> findByOwnerUserIdWithUser(@Param("ownerId") UUID ownerId);
-
     long countByOwnerUserId(UUID ownerId);
 
     @Query("SELECT t FROM Team t JOIN FETCH t.owner WHERE t.teamId = :teamId")

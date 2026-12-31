@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Tag(name = "포메이션")
 @RestController
@@ -108,14 +107,8 @@ public class FormationController {
     @GetMapping("/upcoming")
     public ResponseEntity<FormationUpcomingResponse> getUpcomingFormation(
             @CurrentUserId UUID ownerId) {
-        return formationService.getUpcomingFormation(ownerId)
-                .map(formation -> {
-                    List<Formation> one = List.of(formation);
-                    return ResponseEntity.ok(new FormationUpcomingResponse(
-                            formation,
-                            formationService.getFirstQuarterThumbnails(one).getOrDefault(formation.getFormationId(), List.of()),
-                            formationService.getFilledQuarterCounts(one).getOrDefault(formation.getFormationId(), 0)));
-                })
+        return formationService.getUpcomingResponse(ownerId)
+                .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
@@ -149,7 +142,7 @@ public class FormationController {
                         formation,
                         thumbnails.getOrDefault(formation.getFormationId(), List.of()),
                         filledQuarters.getOrDefault(formation.getFormationId(), 0)))
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Operation(summary = "단일 포메이션 상세 조회", description = "특정 포메이션의 상세 정보를 조회합니다.")

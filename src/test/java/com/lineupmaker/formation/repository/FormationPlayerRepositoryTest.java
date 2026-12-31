@@ -121,7 +121,7 @@ class FormationPlayerRepositoryTest {
 
         Formation loaded = formationRepository.findById(id).orElseThrow();
 
-        assertThat(loaded.getMatchAtInstant()).isEqualTo(java.time.Instant.parse("2026-12-19T23:00:00Z"));
+        assertThat(loaded.getMatchAt()).isEqualTo(java.time.Instant.parse("2026-12-19T23:00:00Z"));
         assertThat(loaded.getMatchPlace()).isEqualTo("탄천 풋살장");
         assertThat(loaded.getOpponent()).isEqualTo("강남 유나이티드");
     }

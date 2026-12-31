@@ -189,8 +189,8 @@ public class UserService {
         transactionTemplate.executeWithoutResult(status -> completeWithdrawal(userId));
     }
 
-    @Transactional(readOnly = true)
-    public String prepareWithdrawal(UUID userId) {
+    // withdraw의 TransactionTemplate 안에서 실행된다 (테스트에서도 부르므로 package-private)
+    String prepareWithdrawal(UUID userId) {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
@@ -203,8 +203,8 @@ public class UserService {
         return kakaoId;
     }
 
-    @Transactional
-    public void completeWithdrawal(UUID userId) {
+    // withdraw의 TransactionTemplate 안(쓰기 트랜잭션)에서 실행된다
+    private void completeWithdrawal(UUID userId) {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 

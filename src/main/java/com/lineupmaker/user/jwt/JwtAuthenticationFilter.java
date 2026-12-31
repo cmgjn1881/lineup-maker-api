@@ -82,11 +82,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /**
-     * 401 응답에 메시지를 쓴다. 인코딩을 지정하지 않으면 기본값(ISO-8859-1)으로 쓰여 한글이 깨지므로 UTF-8로 지정한다.
+     * 401 응답을 다른 오류와 같은 JSON 형태({status, message})로 쓴다.
+     * 인코딩을 지정하지 않으면 기본값(ISO-8859-1)으로 쓰여 한글이 깨지므로 UTF-8로 지정한다.
+     * 메시지는 이 클래스의 고정 문구라 따옴표·역슬래시가 없어 이스케이프하지 않는다.
      */
     private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.setContentType("text/plain;charset=UTF-8");
-        response.getWriter().write(message);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"status\": 401, \"message\": \"" + message + "\"}");
     }
 }

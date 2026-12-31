@@ -11,7 +11,7 @@ import java.util.UUID;
  * <p>지금은 세 권한 모두 "팀 주인"이다. 권한 규칙이 바뀌면(예: 팀 공유로 멤버·역할이 생기면) 이 클래스와,
  * 같은 조건을 JPQL로 쓰는 아래 쿼리를 함께 바꾼다.
  * <ul>
- *   <li>{@code TeamRepository.findByOwner_UserId}, {@code findByOwnerUserIdWithUser}, {@code countByOwnerUserId}: 내 팀 목록·개수</li>
+ *   <li>{@code TeamRepository.findByOwner_UserId}, {@code countByOwnerUserId}: 내 팀 목록·개수</li>
  *   <li>{@code PlayerRepository.findIdsInTeamOwnedBy}: 선수 일괄 삭제 (canEdit)</li>
  *   <li>{@code FormationRepository.findIdsOwnedBy}: 포메이션 일괄 삭제 (canEdit)</li>
  *   <li>{@code FormationRepository.findUpcoming}: 다가오는 경기 (canView)</li>

@@ -56,7 +56,7 @@ public class FormationListResponse {
         this.updatedAt = formation.getUpdatedAt();
         this.thumbnail = thumbnail;
         this.filledQuarters = filledQuarters;
-        this.matchAt = formation.getMatchAtInstant();
+        this.matchAt = formation.getMatchAt();
         this.matchPlace = formation.getMatchPlace();
         this.opponent = formation.getOpponent();
     }

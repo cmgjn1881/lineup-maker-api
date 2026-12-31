@@ -7,6 +7,7 @@ import com.lineupmaker.formation.dto.FormationCreateRequest;
 import com.lineupmaker.formation.dto.FormationPlayerResponse;
 import com.lineupmaker.formation.dto.FormationResponse;
 import com.lineupmaker.formation.dto.FormationThumbnailPoint;
+import com.lineupmaker.formation.dto.FormationUpcomingResponse;
 import com.lineupmaker.formation.dto.PlayerPlacementDto;
 import com.lineupmaker.formation.entity.Formation;
 import com.lineupmaker.formation.entity.FormationPlayer;
@@ -54,6 +55,9 @@ public class FormationService {
     static final int MAX_REFEREE_NAME_LENGTH = 50;
     // DB 컬럼 formation.name, match_place, opponent VARCHAR(100)과 같은 길이
     static final int MAX_TEXT_LENGTH = 100;
+    static final int MAX_PAGE_SIZE = 50;
+    // 같은 수정 시각이 있어도 페이지 사이에 항목이 겹치거나 빠지지 않도록 formationId로 한 번 더 정렬한다
+    static final Sort UPDATED_AT_ORDER = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("formationId"));
 
     /** 포메이션 이름·경기 장소·상대 팀 길이 검사. 생성 시에는 이름이 반드시 있어야 한다. */
     static void validateTexts(FormationCreateRequest request, boolean creating) {
@@ -127,7 +131,6 @@ public class FormationService {
         return formation;
     }
 
-    @Transactional(readOnly = true)
     public FormationResponse getFormationDetails(Long formationId, UUID currentUserId) {
         Formation formation = formationRepository.findByIdWithUserAndTeam(formationId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 포메이션 ID입니다: " + formationId));
@@ -140,7 +143,7 @@ public class FormationService {
 
         List<FormationPlayerResponse> placementResponses = placements.stream()
                 .map(FormationPlayerResponse::new)
-                .collect(Collectors.toList());
+                .toList();
 
         // 심판 정보(quarterReferees)는 LAZY지만 트랜잭션 안에서 DTO를 만들므로 이때 읽힌다
         return new FormationResponse(formation, placementResponses);
@@ -184,9 +187,6 @@ public class FormationService {
         return formationRepository.findByUser_UserIdAndTeam_TeamId(userId, teamId, LegacySort.of(sort));
     }
 
-    static final int DEFAULT_PAGE_SIZE = 10;
-    static final int MAX_PAGE_SIZE = 50;
-
     /**
      * 포메이션 목록을 페이지 단위로 조회한다 (무한 스크롤용).
      * 정렬: updatedAt(기본, 최근 수정순) / matchAt(다가오는 경기 가까운 순 → 지난 경기 최근 순 → 경기 날짜 없음).
@@ -217,7 +217,6 @@ public class FormationService {
      * 목록의 경기 날짜순(sort=matchAt)에서 "다가오는 경기"를 나누는 기준과 같다.
      * 바꾸면 Swagger 설명(FormationController#getUpcomingFormation)도 함께 고친다.
      */
-    @Transactional(readOnly = true)
     public Optional<Formation> getUpcomingFormation(UUID ownerId) {
         return getUpcomingFormation(ownerId, Instant.now());
     }
@@ -227,7 +226,16 @@ public class FormationService {
                 .stream().findFirst();
     }
 
-    static final Sort UPDATED_AT_ORDER = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("formationId"));
+    /** 홈의 "다가오는 경기" 카드. 경기 조회와 썸네일·작성 쿼터 수를 한 트랜잭션에서 읽는다. */
+    public Optional<FormationUpcomingResponse> getUpcomingResponse(UUID ownerId) {
+        return getUpcomingFormation(ownerId).map(formation -> {
+            List<Formation> one = List.of(formation);
+            return new FormationUpcomingResponse(
+                    formation,
+                    getFirstQuarterThumbnails(one).getOrDefault(formation.getFormationId(), List.of()),
+                    getFilledQuarterCounts(one).getOrDefault(formation.getFormationId(), 0));
+        });
+    }
 
     /**
      * 포메이션 목록 썸네일용 1쿼터 좌표를 포메이션 ID별로 묶어 반환합니다. 쿼리는 한 번만 실행됩니다.

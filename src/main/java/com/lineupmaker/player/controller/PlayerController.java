@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Tag(name = "선수")
 @RestController
@@ -79,7 +78,7 @@ public class PlayerController {
         List<Player> players = playerService.getPlayersByTeamId(teamId, ownerId);
         List<PlayerResponse> response = players.stream()
                 .map(PlayerResponse::new)
-                .collect(Collectors.toList());
+                .toList();
         return ResponseEntity.ok(response);
     }
 
