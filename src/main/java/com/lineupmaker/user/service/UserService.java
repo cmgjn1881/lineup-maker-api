@@ -33,7 +33,6 @@ public class UserService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final KakaoApiService kakaoApiService;
     private final SocialTokenVerifier socialTokenVerifier;
-    private final SocialIdentityService socialIdentityService;
     private final UserIdentityRepository identityRepository;
     private final TransactionTemplate transactionTemplate;
 
@@ -56,12 +55,9 @@ public class UserService {
 
     // socialLogin의 TransactionTemplate 안(쓰기 트랜잭션)에서 실행된다.
     private LoginResponse findOrCreateUserAndLogin(SocialProfile profile) {
-        Users user = socialIdentityService.find(profile.provider(), profile.providerId())
+        Users user = identityRepository.findWithUser(profile.provider(), profile.providerId())
                 .map(identity -> {
                     Users existingUser = identity.getUser();
-                    if ("WITHDRAWN".equals(existingUser.getStatus())) {
-                        existingUser.activate();
-                    }
                     identity.updateEmail(profile.email());
                     // 로그인 수단이 하나뿐인 계정만 이름·이메일을 그 수단의 최신 정보로 갱신한다.
                     // 카카오·구글을 모두 연결한 계정은 어느 쪽으로 로그인하느냐에 따라 이름이 바뀌지 않게 그대로 둔다.
@@ -93,7 +89,7 @@ public class UserService {
         return InfoResponse.builder()
                 .username(user.getUsername())
                 .email(user.getEmail())
-                .identities(socialIdentityService.describe(user).stream().map(IdentityResponse::from).toList())
+                .identities(identityRepository.findLinked(user.getUserId()).stream().map(IdentityResponse::from).toList())
                 .build();
     }
 
@@ -196,7 +192,7 @@ public class UserService {
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다: " + userId));
 
         // 어느 수단으로 로그인했든, 카카오가 연결되어 있으면 카카오 연결도 끊는다 (구글 연결 해제는 클라이언트가 한다)
-        String kakaoId = socialIdentityService.describe(user).stream()
+        String kakaoId = identityRepository.findLinked(user.getUserId()).stream()
                 .filter(identity -> "kakao".equals(identity.getProvider()))
                 .map(UserIdentity::getProviderId)
                 .findFirst()
@@ -215,7 +211,7 @@ public class UserService {
     }
 
     public Users findById(UUID userId) {
-        return userRepository.findActiveById(userId)
-                .orElseThrow(() -> new NotFoundException("활성화된 사용자를 찾을 수 없습니다: " + userId));
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다: " + userId));
     }
 }

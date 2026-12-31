@@ -18,6 +18,11 @@ public interface UserIdentityRepository extends JpaRepository<UserIdentity, Long
 
     List<UserIdentity> findByUser_UserIdOrderByLinkedAtAscIdentityIdAsc(UUID userId);
 
+    /** 계정에 연결된 로그인 수단 (연결한 순서). */
+    default List<UserIdentity> findLinked(UUID userId) {
+        return findByUser_UserIdOrderByLinkedAtAscIdentityIdAsc(userId);
+    }
+
     long countByUser_UserId(UUID userId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

@@ -5,9 +5,9 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "formation_quarter_referee")
@@ -29,7 +29,8 @@ public class FormationQuarterReferee {
     @Column(name = "referee_name")
     private String refereeName;
 
-    @CreationTimestamp
+    // 저장은 JDBC(FormationQuarterRefereeBatchRepository)로 하고 created_at도 거기서 UTC로 넣는다.
+    // 엔티티로 저장할 때도 같은 기준이 되도록 생성자에서 UTC로 채운다.
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -38,5 +39,6 @@ public class FormationQuarterReferee {
         this.formation = formation;
         this.quarter = quarter;
         this.refereeName = refereeName;
+        this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 }

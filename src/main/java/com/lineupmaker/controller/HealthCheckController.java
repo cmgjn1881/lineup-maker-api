@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 @Tag(name = "헬스 체크")
 @Slf4j
 @RestController
@@ -26,7 +29,9 @@ public class HealthCheckController {
             @Parameter(description = "헬스 체크를 위한 비밀 키", required = true, example = "your-secret-key")
             @RequestHeader(value = "X-Health-Check-Key", required = false) String secretKey) {
 
-        if (secretKey == null || !expectedHealthCheckKey.equals(secretKey)) {
+        // 몇 번째 글자에서 다른지에 따라 비교 시간이 달라지지 않도록 MessageDigest.isEqual로 비교한다
+        if (secretKey == null || !MessageDigest.isEqual(
+                expectedHealthCheckKey.getBytes(StandardCharsets.UTF_8), secretKey.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Health Check Token");
         }
 

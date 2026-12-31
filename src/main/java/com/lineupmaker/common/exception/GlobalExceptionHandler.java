@@ -25,30 +25,21 @@ public class GlobalExceptionHandler {
         // 남의 리소스 요청. 서버 오류가 아니므로 스택 트레이스 없이 경고로 남긴다.
         // 웹·앱이 message를 그대로 보여 주므로 앞에 다른 문구를 붙이지 않는다
         log.warn("Access Denied: {}", ex.getMessage());
-        ErrorResponse response = new ErrorResponse(HttpStatus.FORBIDDEN.value(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(response);
+        return error(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     /** 없는 팀·포메이션·선수·사용자. */
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException ex) {
         log.warn("Not Found: {}", ex.getMessage());
-        ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(response);
+        return error(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<ErrorResponse> handleInvalidRefreshTokenException(InvalidRefreshTokenException ex) {
         // 만료·로그아웃 등 정상적인 상황에서도 생기므로 스택 트레이스 없이 경고로만 남긴다
         log.warn("Invalid Refresh Token: {}", ex.getMessage());
-        ErrorResponse response = new ErrorResponse(HttpStatus.UNAUTHORIZED.value(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
-                .body(response);
+        return error(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
     /**
@@ -57,10 +48,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ExternalApiUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleExternalApiUnavailableException(ExternalApiUnavailableException ex) {
         log.warn("External API Unavailable: {}", ex.getMessage());
-        ErrorResponse response = new ErrorResponse(HttpStatus.SERVICE_UNAVAILABLE.value(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(response);
+        return error(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -70,10 +58,7 @@ public class GlobalExceptionHandler {
         log.warn("Illegal Argument: {}", ex.getMessage());
         log.debug("Illegal Argument stack trace", ex);
 
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(response);
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /**
@@ -83,11 +68,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException ex) {
         log.warn("Type Mismatch: {}={}", ex.getName(), ex.getValue());
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
-                "요청 값의 형식이 올바르지 않습니다: " + ex.getName());
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(response);
+        return error(HttpStatus.BAD_REQUEST, "요청 값의 형식이 올바르지 않습니다: " + ex.getName());
     }
 
     /**
@@ -98,10 +79,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
         log.warn("Unreadable Request Body: {}", ex.getMostSpecificCause().getMessage());
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "요청 본문의 형식이 올바르지 않습니다.");
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(response);
+        return error(HttpStatus.BAD_REQUEST, "요청 본문의 형식이 올바르지 않습니다.");
     }
 
     /**
@@ -111,34 +89,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleHttpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException ex) {
         log.warn("Method Not Allowed: {}", ex.getMethod());
-        ErrorResponse response = new ErrorResponse(HttpStatus.METHOD_NOT_ALLOWED.value(), "지원하지 않는 요청 방식입니다: " + ex.getMethod());
         return ResponseEntity
                 .status(HttpStatus.METHOD_NOT_ALLOWED)
                 .allow(ex.getSupportedHttpMethods() != null
                         ? ex.getSupportedHttpMethods().toArray(new HttpMethod[0]) : new HttpMethod[0])
-                .body(response);
+                .body(new ErrorResponse(HttpStatus.METHOD_NOT_ALLOWED.value(), "지원하지 않는 요청 방식입니다: " + ex.getMethod()));
     }
 
     /** 지원하지 않는 Content-Type (예: JSON API에 text/plain으로 보냄). 500 대신 415로 응답한다. */
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException ex) {
         log.warn("Unsupported Media Type: {}", ex.getContentType());
-        ErrorResponse response = new ErrorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
-                "지원하지 않는 Content-Type입니다. application/json으로 보내 주세요.");
-        return ResponseEntity
-                .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
-                .body(response);
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type입니다. application/json으로 보내 주세요.");
     }
 
     /** 필수 쿼리 파라미터가 빠졌을 때 (예: teamId 없이 목록 조회). 500 대신 400으로 응답한다. */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingServletRequestParameterException(MissingServletRequestParameterException ex) {
         log.warn("Missing Parameter: {}", ex.getParameterName());
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
-                "필수 요청 값이 없습니다: " + ex.getParameterName());
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(response);
+        return error(HttpStatus.BAD_REQUEST, "필수 요청 값이 없습니다: " + ex.getParameterName());
     }
 
     @ExceptionHandler(IllegalStateException.class)
@@ -146,10 +115,7 @@ public class GlobalExceptionHandler {
         // 개수 제한 초과 등 요청을 처리할 수 없는 상태. 경고 한 줄로 남기고 스택 트레이스는 debug 레벨로 남긴다
         log.warn("Illegal State: {}", ex.getMessage());
         log.debug("Illegal State stack trace", ex);
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(response);
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /**
@@ -160,10 +126,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResourceFoundException(NoResourceFoundException ex) {
         log.debug("Not Found: /{}", ex.getResourcePath());
-        ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), "요청한 경로를 찾을 수 없습니다.");
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(response);
+        return error(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다.");
     }
 
     // 모든 나머지 예외를 처리하는 핸들러
@@ -171,9 +134,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAllUncaughtException(Exception ex) {
         // 예상하지 못한 서버 오류만 ERROR와 스택 트레이스로 남긴다
         log.error("Uncaught Exception: {}", ex.getMessage(), ex);
-        ErrorResponse response = new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), "서버 내부 오류가 발생했습니다.");
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(response);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
+    }
+
+    /** 모든 오류 응답은 {status, message} 형태다. */
+    private static ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ErrorResponse(status.value(), message));
     }
 }

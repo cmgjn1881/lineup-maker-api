@@ -73,11 +73,10 @@ class AccountLinkTest {
     void setUp() {
         // 테스트 트랜잭션 안에서 그대로 실행된다 (REQUIRED)
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        SocialIdentityService identities = new SocialIdentityService(identityRepository, userRepository);
         userService = new UserService(userRepository,
                 new JwtTokenProvider(Base64.getEncoder().encodeToString(new byte[64]), 3600, 604800),
-                refreshTokenRepository, redisTemplate, null, tokenVerifier, identities, identityRepository, tx);
-        linkService = new AccountLinkService(tokenVerifier, identities, userRepository, identityRepository,
+                refreshTokenRepository, redisTemplate, null, tokenVerifier, identityRepository, tx);
+        linkService = new AccountLinkService(tokenVerifier, userRepository, identityRepository,
                 teamRepository, formationRepository, refreshTokenRepository, redisTemplate, tx);
 
         ValueOperations<String, Object> ops = mock(ValueOperations.class);
@@ -147,19 +146,6 @@ class AccountLinkTest {
         Users user = userRepository.findById(id).orElseThrow();
         assertThat(user.getUsername()).isEqualTo("새 이름");
         assertThat(user.getEmail()).isEqualTo("new@kakao.com");
-    }
-
-    @Test
-    void userCreatedBeforeIdentityTableLogsIntoSameAccount() {
-        // 마이그레이션 뒤 이전 코드로 가입해 user_identity에 행이 없는 사용자
-        Users legacy = userRepository.saveAndFlush(Users.builder().userId(UUID.randomUUID()).username("옛 사용자")
-                .provider("kakao").providerId("k-1").isVerified(true).build());
-        em.clear();
-        assertThat(userService.getInfo(legacy.getUserId()).getIdentities()).extracting(IdentityResponse::provider)
-                .containsExactly("kakao");
-
-        assertThat(login(KAKAO).getUserId()).isEqualTo(legacy.getUserId());
-        assertThat(providers(legacy.getUserId())).containsExactly("kakao");
     }
 
     // --- 연결

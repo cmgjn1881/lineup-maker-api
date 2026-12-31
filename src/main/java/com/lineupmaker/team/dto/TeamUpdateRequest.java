@@ -7,8 +7,4 @@ import lombok.Setter;
 @Setter
 public class TeamUpdateRequest {
     private String newName;
-
-    public String newName() {
-        return newName;
-    }
 }

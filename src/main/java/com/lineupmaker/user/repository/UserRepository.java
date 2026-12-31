@@ -12,13 +12,6 @@ import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<Users, UUID> {
 
-    // 소셜 로그인을 위해 모든 상태의 사용자 조회 (탈퇴 후 재활성화 고려)
-    Optional<Users> findByProviderAndProviderId(String provider, String providerId);
-
-    // ID로 ACTIVE 상태의 사용자 조회
-    @Query("SELECT u FROM Users u WHERE u.userId = :userId AND u.status = 'ACTIVE'")
-    Optional<Users> findActiveById(@Param("userId") UUID userId);
-
     /** 계정 합치기: 같은 계정을 동시에 합치지 못하게 행을 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM Users u WHERE u.userId = :userId")

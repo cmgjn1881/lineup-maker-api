@@ -121,7 +121,11 @@ public class KakaoApiService {
                 private String nickname;
             }
         }
+        /** 프로필 제공에 동의하지 않았거나 응답에 없으면 null. 기본 이름은 SocialTokenVerifier가 정한다. */
         public String getNickname() {
+            if (kakaoAccount == null || kakaoAccount.getProfile() == null) {
+                return null;
+            }
             return kakaoAccount.getProfile().getNickname();
         }
 

@@ -56,7 +56,6 @@ public class AccountLinkService {
     static final String MERGE_EXPIRED_MESSAGE = "계정 합치기 요청이 만료되었습니다. 다시 연결해 주세요.";
 
     private final SocialTokenVerifier socialTokenVerifier;
-    private final SocialIdentityService socialIdentityService;
     private final UserRepository userRepository;
     private final UserIdentityRepository identityRepository;
     private final TeamRepository teamRepository;
@@ -101,10 +100,10 @@ public class AccountLinkService {
     }
 
     private LinkOutcome linkInTransaction(UUID userId, SocialProfile profile) {
-        Users me = userRepository.findActiveById(userId)
-                .orElseThrow(() -> new NotFoundException("활성화된 사용자를 찾을 수 없습니다: " + userId));
-        List<UserIdentity> mine = socialIdentityService.load(me);
-        UserIdentity target = socialIdentityService.find(profile.provider(), profile.providerId()).orElse(null);
+        Users me = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다: " + userId));
+        List<UserIdentity> mine = identityRepository.findLinked(me.getUserId());
+        UserIdentity target = identityRepository.findWithUser(profile.provider(), profile.providerId()).orElse(null);
 
         if (target != null && target.getUser().getUserId().equals(userId)) {
             target.updateEmail(profile.email());
@@ -116,18 +115,18 @@ public class AccountLinkService {
         }
         if (target == null) {
             identityRepository.save(new UserIdentity(me, profile.provider(), profile.providerId(), profile.email()));
-            return new LinkOutcome(linked("LINKED", socialIdentityService.load(me)), null, null, null);
+            return new LinkOutcome(linked("LINKED", identityRepository.findLinked(me.getUserId())), null, null, null);
         }
 
         Users other = target.getUser();
-        checkMergeable(mine, socialIdentityService.load(other));
+        checkMergeable(mine, identityRepository.findLinked(other.getUserId()));
         target.updateEmail(profile.email());
 
         List<Team> otherTeams = teamsOf(other.getUserId());
         if (otherTeams.isEmpty()) {
             // 팀이 없는 계정은 확인 없이 로그인 수단만 옮기고 지운다
             absorb(me, other.getUserId());
-            return new LinkOutcome(linked("LINKED", socialIdentityService.load(me)), null, null, other.getUserId());
+            return new LinkOutcome(linked("LINKED", identityRepository.findLinked(me.getUserId())), null, null, other.getUserId());
         }
 
         List<Team> myTeams = teamsOf(userId);
@@ -165,8 +164,8 @@ public class AccountLinkService {
     }
 
     private LinkResponse mergeInTransaction(MergeTicket ticket, List<Long> keepTeamIds) {
-        Users me = userRepository.findActiveById(ticket.userId())
-                .orElseThrow(() -> new NotFoundException("활성화된 사용자를 찾을 수 없습니다: " + ticket.userId()));
+        Users me = userRepository.findById(ticket.userId())
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다: " + ticket.userId()));
         // 같은 mergeToken으로 동시에 두 번 요청해도 한 번만 합쳐진다. 두 번째는 다른 계정이 이미 없어 실패한다
         Users other = userRepository.findByIdForUpdate(ticket.otherUserId())
                 .orElseThrow(() -> new IllegalArgumentException(MERGE_EXPIRED_MESSAGE));
@@ -175,7 +174,7 @@ public class AccountLinkService {
         UserIdentity target = identityRepository.findWithUser(ticket.provider(), ticket.providerId())
                 .filter(identity -> identity.getUser().getUserId().equals(other.getUserId()))
                 .orElseThrow(() -> new IllegalArgumentException(MERGE_EXPIRED_MESSAGE));
-        checkMergeable(socialIdentityService.load(me), socialIdentityService.load(target.getUser()));
+        checkMergeable(identityRepository.findLinked(me.getUserId()), identityRepository.findLinked(target.getUser().getUserId()));
 
         List<Team> myTeams = teamsOf(me.getUserId());
         List<Team> otherTeams = teamsOf(other.getUserId());
@@ -201,7 +200,7 @@ public class AccountLinkService {
 
         log.info("Accounts merged: removed user {}, kept {} team(s), moved {} team(s), deleted {} team(s)",
                 other.getUserId(), keep.size(), moved.size(), removed.size());
-        return linked("MERGED", socialIdentityService.load(me));
+        return linked("MERGED", identityRepository.findLinked(me.getUserId()));
     }
 
     /** 다른 계정의 로그인 수단을 모두 옮기고 그 계정을 지운다. 팀은 미리 옮기거나 지워 둔다. */

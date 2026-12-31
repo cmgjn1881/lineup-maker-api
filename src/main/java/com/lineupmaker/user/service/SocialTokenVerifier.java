@@ -15,6 +15,7 @@ public class SocialTokenVerifier {
 
     static final int USERNAME_MAX_LENGTH = 50;
     static final String DEFAULT_GOOGLE_USERNAME = "구글 사용자";
+    static final String DEFAULT_KAKAO_USERNAME = "카카오 사용자";
 
     private final KakaoApiService kakaoApiService;
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
@@ -22,7 +23,7 @@ public class SocialTokenVerifier {
     public SocialProfile verify(SocialLoginRequest request) {
         if ("kakao".equalsIgnoreCase(request.getProvider())) {
             KakaoApiService.KakaoUserInfo kakao = kakaoApiService.getUserInfo(request.getAccessToken());
-            return new SocialProfile("kakao", kakao.getId(), kakao.getEmail(), kakao.getNickname());
+            return new SocialProfile("kakao", kakao.getId(), kakao.getEmail(), kakaoUsername(kakao));
         }
         if ("google".equalsIgnoreCase(request.getProvider())) {
             GoogleIdTokenVerifier.GoogleUserInfo google = googleIdTokenVerifier.verify(request.getIdToken());
@@ -33,13 +34,24 @@ public class SocialTokenVerifier {
 
     /** 구글 이름 → 이메일 앞부분 → 기본값 순으로 쓰고, DB 길이(50자)에 맞춰 자른다. */
     static String googleUsername(GoogleIdTokenVerifier.GoogleUserInfo google) {
-        String name = google.name();
-        if (!StringUtils.hasText(name) && StringUtils.hasText(google.email())) {
-            int at = google.email().indexOf('@');
-            name = at < 0 ? google.email() : google.email().substring(0, at);
+        return username(google.name(), google.email(), DEFAULT_GOOGLE_USERNAME);
+    }
+
+    /**
+     * 카카오 닉네임 → 이메일 앞부분 → 기본값 순으로 쓴다. 규칙은 구글과 같다.
+     * 닉네임이 없으면(프로필 제공 미동의 등) users.username NOT NULL에 걸려 로그인이 500으로 실패했다.
+     */
+    static String kakaoUsername(KakaoApiService.KakaoUserInfo kakao) {
+        return username(kakao.getNickname(), kakao.getEmail(), DEFAULT_KAKAO_USERNAME);
+    }
+
+    private static String username(String name, String email, String defaultName) {
+        if (!StringUtils.hasText(name) && StringUtils.hasText(email)) {
+            int at = email.indexOf('@');
+            name = at < 0 ? email : email.substring(0, at);
         }
         if (!StringUtils.hasText(name)) {
-            return DEFAULT_GOOGLE_USERNAME;
+            return defaultName;
         }
         name = name.trim();
         if (name.codePointCount(0, name.length()) > USERNAME_MAX_LENGTH) {
