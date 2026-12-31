@@ -80,9 +80,9 @@ public class TeamService {
             throw new AccessDeniedException("팀을 수정할 권한이 없습니다. (소유자만 가능)");
         }
 
-        TextInput.require(request.newName(), "팀 이름", MAX_NAME_LENGTH);
+        TextInput.require(request.getNewName(), "팀 이름", MAX_NAME_LENGTH);
         // 변경 감지로 트랜잭션이 끝날 때 저장된다
-        teamToUpdate.updateName(request.newName());
+        teamToUpdate.updateName(request.getNewName());
         return teamToUpdate;
     }
 

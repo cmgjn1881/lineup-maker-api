@@ -2,10 +2,10 @@ package com.lineupmaker.user.controller;
 
 import com.lineupmaker.common.auth.CurrentUserId;
 import com.lineupmaker.user.dto.*;
+import com.lineupmaker.user.jwt.JwtTokenProvider;
 import com.lineupmaker.user.service.AccountLinkService;
 import com.lineupmaker.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,10 +13,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -29,6 +29,7 @@ public class AuthController {
 
     private final UserService userService;
     private final AccountLinkService accountLinkService;
+    private final JwtTokenProvider tokenProvider;
 
     @Operation(summary = "소셜 로그인 (카카오·구글)",
             description = "카카오는 `{\"provider\":\"kakao\",\"accessToken\":\"...\"}`, "
@@ -134,15 +135,13 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "로그아웃")
+    @Operation(summary = "로그아웃", description = "Authorization 헤더의 Access Token을 무효화하고 Refresh Token을 지웁니다. "
+            + "토큰이 없거나 이미 만료되었어도 200으로 응답합니다.")
     @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(
-            @Parameter(description = "로그아웃할 사용자의 Access Token", required = true)
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        if (StringUtils.hasText(authorizationHeader) && authorizationHeader.startsWith("Bearer ")) {
-            String accessToken = authorizationHeader.substring(7);
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        String accessToken = tokenProvider.resolveToken(request);
+        if (accessToken != null) {
             userService.logout(accessToken);
         }
         return ResponseEntity.ok().build();

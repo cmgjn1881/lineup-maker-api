@@ -2,25 +2,15 @@ package com.lineupmaker.user.dto;
 
 import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
 
 import java.util.UUID;
 
 @Getter
-@Setter
 @Builder
 public class LoginResponse {
-    private String accessToken;
-    private String refreshToken;
-    private UUID userId;
-    private String username;
-    private String email;
-
-    public LoginResponse(String accessToken, String refreshToken, UUID userId, String username, String email) {
-        this.accessToken = accessToken;
-        this.refreshToken = refreshToken;
-        this.userId = userId;
-        this.username = username;
-        this.email = email;
-    }
+    private final String accessToken;
+    private final String refreshToken;
+    private final UUID userId;
+    private final String username;
+    private final String email;
 }
