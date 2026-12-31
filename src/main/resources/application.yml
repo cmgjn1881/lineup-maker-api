@@ -70,6 +70,8 @@ spring:
       max-lifetime: 300000
       data-source-properties:
         prepareThreshold: 0
+        # JDBC 배치 INSERT(포메이션 배치·심판 저장)를 여러 행 INSERT 한 문장으로 바꿔 DB 왕복을 줄인다
+        reWriteBatchedInserts: true
 
   data:
     redis:

@@ -8,7 +8,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 
-public interface FormationQuarterRefereeRepository extends JpaRepository<FormationQuarterReferee, Long> {
+public interface FormationQuarterRefereeRepository
+        extends JpaRepository<FormationQuarterReferee, Long>, FormationQuarterRefereeBatchRepository {
 
     /** 포메이션의 쿼터별 심판 정보를 조회 없이 DELETE 한 번으로 모두 지운다. */
     @Modifying

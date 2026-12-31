@@ -289,7 +289,8 @@ public class FormationService {
     }
 
     /**
-     * 선수 배치를 저장한다. 배치마다 선수를 따로 조회하지 않고, 필요한 선수를 한 번의 쿼리로 가져온다.
+     * 선수 배치를 저장한다. 필요한 선수는 쿼리 한 번으로 가져오고, 배치도 INSERT 한 번으로 저장한다.
+     * (saveAll은 한 줄씩 INSERT해 DB 왕복이 배치 수만큼 생긴다. FormationPlayerBatchRepository 참고)
      * 없는 선수 ID나 다른 팀 선수가 있으면 예외를 던진다 (트랜잭션 전체가 롤백된다).
      */
     private void savePlacements(Formation formation, Long teamId, List<PlayerPlacementDto> placementDtos) {
@@ -333,10 +334,10 @@ public class FormationService {
                     .coordY(dto.getCoordY())
                     .build());
         }
-        placementRepository.saveAll(placements);
+        placementRepository.insertAll(placements);
     }
 
-    /** 쿼터별 심판 이름을 저장한다. 이름이 비어 있는 쿼터는 저장하지 않는다. */
+    /** 쿼터별 심판 이름을 INSERT 한 번으로 저장한다. 이름이 비어 있는 쿼터는 저장하지 않는다. */
     private void saveQuarterReferees(Formation formation, Map<Integer, String> referees) {
         if (referees == null || referees.isEmpty()) {
             return;
@@ -351,6 +352,6 @@ public class FormationService {
                         .build());
             }
         });
-        quarterRefereeRepository.saveAll(rows);
+        quarterRefereeRepository.insertAll(rows);
     }
 }
