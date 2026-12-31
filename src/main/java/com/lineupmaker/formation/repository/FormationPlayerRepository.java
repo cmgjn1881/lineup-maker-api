@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 
-public interface FormationPlayerRepository extends JpaRepository<FormationPlayer, Long> {
+public interface FormationPlayerRepository extends JpaRepository<FormationPlayer, Long>, FormationPlayerBatchRepository {
 
     /** 포메이션의 배치를 조회 없이 DELETE 한 번으로 모두 지운다. */
     @Modifying
